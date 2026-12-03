@@ -3,47 +3,71 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowDownRight, ZoomIn } from "lucide-react";
 import { PRICING } from "@/lib/pricing";
-import { MEDIA_ASSETS } from "@/lib/supabase";
+import { ItemZipper, MEDIA_ASSETS } from "@/lib/supabase";
 import { ConceptEvolution } from "@/components/ConceptEvolution";
 import { FrontGeometryBreakdown } from "@/components/FrontGeometryBreakdown";
 import { SlotButton } from "@/components/SlotButton";
 
-const GARMENT_VIEWS = [
-  {
-    side: "front" as const,
-    figLabel: "Fig. 01 / Chest Elevation",
-    title: "MATHEMATICS",
-    subtitle: "Bone Cream Geometric Print",
-    macroTag: "MAIN DESIGN // CHEST GEOMETRY",
-    image: MEDIA_ASSETS.hoodieFront,
-    plate: MEDIA_ASSETS.designFront,
-    alt: "Mathematics Hoodie Front Elevation",
-    plateAlt: "MATHEMATICS Front Main Design Artwork",
-    origin: "50.6% 43.0%",
-    restTilt: "lg:-rotate-4",
-    offsetClass: "",
-  },
-  {
-    side: "back" as const,
-    figLabel: "Fig. 02 / Back Stamp",
-    title: "FIND YOUR ROOTS",
-    subtitle: "Perforated Crimson Stamp",
-    macroTag: "MAIN DESIGN // KU 1999 STAMP",
-    image: MEDIA_ASSETS.hoodieBack,
-    plate: MEDIA_ASSETS.designBack,
-    alt: "Mathematics Hoodie Back Elevation",
-    plateAlt: "FIND YOUR ROOTS 1999 Khulna University Main Design Artwork",
-    origin: "52.4% 46.0%",
-    restTilt: "lg:rotate-4",
-    offsetClass: "lg:translate-y-8",
-  },
-];
+interface GarmentItem {
+  side: "front" | "back";
+  figLabel: string;
+  title: string;
+  subtitle: string;
+  macroTag: string;
+  image: string;
+  plate: string;
+  alt: string;
+  plateAlt: string;
+  origin: string;
+  restTilt: string;
+  offsetClass: string;
+}
 
-type GarmentItem = (typeof GARMENT_VIEWS)[number];
+function getGarmentViews(variant: ItemZipper): GarmentItem[] {
+  const isZipper = variant === "with_zipper";
+  return [
+    {
+      side: "front",
+      figLabel: isZipper
+        ? "Fig. 01 / Front (With Zipper)"
+        : "Fig. 01 / Front (No Zipper)",
+      title: "MATHEMATICS",
+      subtitle: isZipper
+        ? "Full Metal Zipper · ৳749"
+        : "Pullover Cut · ৳699",
+      macroTag: "MAIN DESIGN // CHEST GEOMETRY",
+      image: isZipper
+        ? MEDIA_ASSETS.hoodieFrontZipper
+        : MEDIA_ASSETS.hoodieFront,
+      plate: MEDIA_ASSETS.designFront,
+      alt: isZipper
+        ? "Mathematics Hoodie Front Elevation With Zipper"
+        : "Mathematics Hoodie Front Elevation",
+      plateAlt: "MATHEMATICS Front Main Design Artwork",
+      origin: isZipper ? "50.5% 44.5%" : "50.6% 43.0%",
+      restTilt: "lg:-rotate-4",
+      offsetClass: "",
+    },
+    {
+      side: "back",
+      figLabel: "Fig. 02 / Back Stamp (Same on Both)",
+      title: "FIND YOUR ROOTS",
+      subtitle: "Perforated Crimson Stamp",
+      macroTag: "MAIN DESIGN // KU 1999 STAMP",
+      image: MEDIA_ASSETS.hoodieBack,
+      plate: MEDIA_ASSETS.designBack,
+      alt: "Mathematics Hoodie Back Elevation",
+      plateAlt: "FIND YOUR ROOTS 1999 Khulna University Main Design Artwork",
+      origin: "52.4% 46.0%",
+      restTilt: "lg:rotate-4",
+      offsetClass: "lg:translate-y-8",
+    },
+  ];
+}
 
 interface GarmentViewportProps {
   item: GarmentItem;
-  zoomAmount: number; // 0 (full hoodie) -> 1 (1:1 main design)
+  zoomAmount: number;
   otherZoomed: boolean;
   pan: { x: number; y: number };
   statusLabel: string;
@@ -80,7 +104,9 @@ function GarmentViewport({
       onMouseLeave={onLeave}
       onClick={onTap}
       className={`group relative flex flex-col items-center touch-manipulation lg:cursor-zoom-in ${
-        continuous ? "" : "transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
+        continuous
+          ? ""
+          : "transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
       } ${item.offsetClass} ${
         otherZoomed ? "scale-[0.94] opacity-30" : "opacity-100"
       }`}
@@ -93,7 +119,6 @@ function GarmentViewport({
         </span>
       </div>
 
-      {/* Scroll-Progress Indicator Bar for Mobile */}
       {continuous && (
         <div className="mb-2 h-[2px] w-full max-w-[500px] bg-[#050609]/10">
           <div
@@ -105,13 +130,14 @@ function GarmentViewport({
 
       <div
         className={`relative aspect-square w-full max-w-[520px] overflow-hidden ${
-          continuous ? "" : "transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
+          continuous
+            ? ""
+            : "transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
         } ${isActive ? "rotate-0 shadow-[0_32px_70px_-15px_rgba(5,6,9,0.5)]" : item.restTilt}`}
         style={{
           backgroundColor: `rgba(5, 6, 9, ${Math.min(1, z * 1.15)})`,
         }}
       >
-        {/* Subtle blueprint grid on dark zoomed stage */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
@@ -123,7 +149,6 @@ function GarmentViewport({
           }}
         />
 
-        {/* Layer 1: Full Hoodie Mockup (Zooms into chest/back & dissolves) */}
         <img
           src={item.image}
           alt={item.alt}
@@ -139,7 +164,6 @@ function GarmentViewport({
           }}
         />
 
-        {/* Layer 2: User's Crisp 1:1 Original Main Design */}
         <div
           className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6 sm:p-10 ${
             continuous
@@ -158,7 +182,6 @@ function GarmentViewport({
           />
         </div>
 
-        {/* Crimson Studio Viewfinder Brackets & Label */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-3 z-20 sm:inset-4"
@@ -196,10 +219,6 @@ function GarmentViewport({
   );
 }
 
-/**
- * Mobile sticky scroll-driven card: shows the full hoodie on arrival,
- * then smoothly zooms & morphs into the 1:1 main design as the user scrolls.
- */
 function MobileScrollGarment({ item }: { item: GarmentItem }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [scrollZoom, setScrollZoom] = useState(0);
@@ -215,8 +234,6 @@ function MobileScrollGarment({ item }: { item: GarmentItem }) {
       const totalTravel = Math.max(rect.height - window.innerHeight * 0.72, 220);
       const raw = (stickyTop - rect.top) / totalTravel;
       const clamped = Math.min(Math.max(raw, 0), 1);
-
-      // Hold full hoodie cleanly from 0..0.32, smoothly zoom 0.32..0.78, hold 1:1 design 0.78..1
       const z = Math.min(Math.max((clamped - 0.32) / 0.46, 0), 1);
       setScrollZoom(z);
     };
@@ -256,8 +273,13 @@ function MobileScrollGarment({ item }: { item: GarmentItem }) {
 }
 
 export function HoodieStage() {
+  const [variant, setVariant] = useState<ItemZipper>("without_zipper");
   const [focused, setFocused] = useState<"front" | "back" | null>(null);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+
+  const views = getGarmentViews(variant);
+  const activePrice =
+    variant === "with_zipper" ? PRICING.withZipper : PRICING.withoutZipper;
 
   const handleGarmentMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -276,7 +298,6 @@ export function HoodieStage() {
       id="showcase"
       className="relative bg-[#f4f1ea] py-14 text-[#050609] sm:py-24"
     >
-      {/* Background Watermark & Grid clipped inside own wrapper so mobile sticky positioning works cleanly */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
           className="absolute inset-0 opacity-[0.06]"
@@ -301,17 +322,17 @@ export function HoodieStage() {
       </div>
 
       <div className="relative z-10 mx-auto max-w-[1360px] px-4 sm:px-8">
-        {/* Top Editorial Header */}
-        <div className="flex flex-col justify-between gap-5 border-b border-[#050609]/15 pb-6 sm:pb-8 md:flex-row md:items-end">
+        {/* Top Editorial Header + Variant Toggle (No Zipper / With Zipper) */}
+        <div className="flex flex-col justify-between gap-5 border-b border-[#050609]/15 pb-6 sm:pb-8 lg:flex-row lg:items-end">
           <div>
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-[#f94137]" />
               <span className="text-[11px] font-bold tracking-[0.1em] text-[#f94137] uppercase sm:text-xs">
                 <span className="lg:hidden">
-                  Single Drop · Scroll to Zoom Into Design
+                  2 Variants · Scroll to Zoom Into Design
                 </span>
                 <span className="hidden lg:inline">
-                  Single Drop · Hover Hoodie for Main Design
+                  2 Variants · Hover Hoodie for Main Design
                 </span>
               </span>
             </div>
@@ -321,34 +342,62 @@ export function HoodieStage() {
             </h2>
           </div>
 
-          <div className="flex items-center justify-between gap-4 md:justify-end">
-            <div className="text-left md:text-right">
-              <p className="text-[11px] font-bold tracking-[0.06em] text-[#616161] uppercase">
-                Edition Price
-              </p>
-              <p className="text-2xl font-extrabold tracking-[-0.05em] text-[#050609] sm:text-3xl">
-                {PRICING.unitPriceLabel}
-              </p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:justify-end">
+            {/* Clean Zipper Variant Preview Switcher */}
+            <div className="grid grid-cols-2 rounded-2xl border border-[#050609]/15 bg-[#eae6dc] p-1">
+              <button
+                type="button"
+                onClick={() => setVariant("without_zipper")}
+                className={`min-h-[44px] rounded-xl px-3.5 text-xs font-bold touch-manipulation transition-all ${
+                  variant === "without_zipper"
+                    ? "bg-[#050609] text-[#e8d9c8] shadow-xs"
+                    : "text-[#050609]/70 hover:text-[#050609]"
+                }`}
+              >
+                No Zipper · ৳{PRICING.withoutZipper}
+              </button>
+              <button
+                type="button"
+                onClick={() => setVariant("with_zipper")}
+                className={`min-h-[44px] rounded-xl px-3.5 text-xs font-bold touch-manipulation transition-all ${
+                  variant === "with_zipper"
+                    ? "bg-[#050609] text-[#e8d9c8] shadow-xs"
+                    : "text-[#050609]/70 hover:text-[#050609]"
+                }`}
+              >
+                With Zipper · ৳{PRICING.withZipper}
+              </button>
             </div>
-            <SlotButton
-              href="#order"
-              label="Order Now"
-              variant="dark"
-              className="min-h-[46px]"
-            />
+
+            <div className="flex items-center justify-between gap-4 sm:justify-end">
+              <div className="text-left sm:text-right">
+                <p className="text-[11px] font-bold tracking-[0.06em] text-[#616161] uppercase">
+                  Selected Price
+                </p>
+                <p className="text-2xl font-extrabold tracking-[-0.05em] text-[#050609] sm:text-3xl">
+                  ৳{activePrice}
+                </p>
+              </div>
+              <SlotButton
+                href="#order"
+                label="Order Now"
+                variant="dark"
+                className="min-h-[46px]"
+              />
+            </div>
           </div>
         </div>
 
-        {/* MOBILE SCROLL-TRIGGERED CHOREOGRAPHY (< lg): Zero extra buttons, natural scroll zoom */}
+        {/* MOBILE SCROLL-TRIGGERED CHOREOGRAPHY (< lg) */}
         <div className="mt-8 space-y-6 lg:hidden">
-          {GARMENT_VIEWS.map((item) => (
-            <MobileScrollGarment key={item.side} item={item} />
+          {views.map((item) => (
+            <MobileScrollGarment key={`${variant}-${item.side}`} item={item} />
           ))}
         </div>
 
         {/* DESKTOP BOLD ANGLED DUAL STAGE (>= lg) */}
         <div className="relative my-14 hidden items-center gap-8 lg:grid lg:grid-cols-12">
-          {GARMENT_VIEWS.map((item) => {
+          {views.map((item) => {
             const isZoomed = focused === item.side;
             return (
               <div key={item.side} className="lg:col-span-6">
@@ -374,10 +423,10 @@ export function HoodieStage() {
           })}
         </div>
 
-        {/* Interactive Front Geometry Breakdown (3 Basic Shapes -> 11 Letters) */}
+        {/* Interactive Front Geometry Breakdown */}
         <FrontGeometryBreakdown />
 
-        {/* Interactive Back Concept Evolution & Stamp Connection Lab */}
+        {/* Interactive Back Concept Evolution */}
         <ConceptEvolution />
 
         {/* Bottom Spec Strip */}
@@ -400,7 +449,7 @@ export function HoodieStage() {
           </div>
           <div>
             <p className="text-[11px] font-bold tracking-[0.08em] text-[#616161] uppercase">
-              Zipper Options
+              Variants
             </p>
             <p className="mt-1 text-base font-bold tracking-[-0.04em] sm:text-lg">
               ৳699 / ৳749

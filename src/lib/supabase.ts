@@ -14,6 +14,7 @@ export const MEDIA_ASSETS = {
   heroVideo: `${supabaseUrl}/storage/v1/object/public/media/hero.mp4?v=2`,
   heroPoster: `${supabaseUrl}/storage/v1/object/public/media/hero-poster.jpg`,
   hoodieFront: `${supabaseUrl}/storage/v1/object/public/media/hoodie-front.png`,
+  hoodieFrontZipper: `${supabaseUrl}/storage/v1/object/public/media/hoodie-front-zipper.png`,
   hoodieBack: `${supabaseUrl}/storage/v1/object/public/media/hoodie-back.png`,
   designFront: `${supabaseUrl}/storage/v1/object/public/media/design-front.png`,
   designBack: `${supabaseUrl}/storage/v1/object/public/media/design-back.png`,
@@ -24,7 +25,8 @@ export const MEDIA_ASSETS = {
 } as const;
 
 export type HoodieSize = "S" | "M" | "L" | "XL" | "XXL";
-export type ZipperOption = "without_zipper" | "with_zipper";
+export type ItemZipper = "without_zipper" | "with_zipper";
+export type ZipperOption = ItemZipper | "mixed";
 export type PaymentType = "full" | "preorder";
 export type OrderStatus =
   | "pending"
@@ -33,9 +35,10 @@ export type OrderStatus =
   | "ready"
   | "delivered";
 
-export type SizeItem = {
+export type HoodieOrderItem = {
   size: HoodieSize;
-  qty: number;
+  zipper: ItemZipper;
+  price: number;
 };
 
 export type PublicTrackRecord = {
@@ -43,7 +46,7 @@ export type PublicTrackRecord = {
   student_id: string;
   batch: string;
   size: string;
-  size_breakdown?: SizeItem[];
+  size_breakdown?: HoodieOrderItem[];
   zipper_option: ZipperOption;
   quantity: number;
   payment_type: PaymentType;

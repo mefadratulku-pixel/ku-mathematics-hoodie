@@ -6,18 +6,19 @@ import {
   Copy,
   Download,
   Lock,
-  Minus,
   Plus,
   Ruler,
   Search,
+  Trash2,
 } from "lucide-react";
 import {
+  HoodieOrderItem,
   HoodieSize,
+  ItemZipper,
   OrderRecord,
   OrderStatus,
   PaymentType,
   PublicTrackRecord,
-  SizeItem,
   ZipperOption,
   supabase,
 } from "@/lib/supabase";
@@ -73,15 +74,11 @@ interface OrderConfiguratorProps {
 
 export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
   const [mode, setMode] = useState<"order" | "track">("order");
-  const [sizeCounts, setSizeCounts] = useState<Record<HoodieSize, number>>({
-    S: 0,
-    M: 0,
-    L: 1,
-    XL: 0,
-    XXL: 0,
-  });
-  const [zipperOption, setZipperOption] =
-    useState<ZipperOption>("without_zipper");
+
+  // Simple per-hoodie list: each hoodie has its own independent Size + Zipper choice
+  const [items, setItems] = useState<HoodieOrderItem[]>([
+    { size: "L", zipper: "without_zipper", price: PRICING.withoutZipper },
+  ]);
   const [paymentType, setPaymentType] = useState<PaymentType>("full");
 
   const [customerName, setCustomerName] = useState("");
@@ -112,33 +109,51 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
     Record<string, OrderRecord>
   >({});
 
-  const selectedBreakdown: SizeItem[] = SIZE_LIST.filter(
-    (s) => sizeCounts[s] > 0
-  ).map((s) => ({ size: s, qty: sizeCounts[s] }));
-
-  const totalQty = selectedBreakdown.reduce((sum, item) => sum + item.qty, 0);
-  const sizeSummary =
-    selectedBreakdown.map((item) => `${item.size} x${item.qty}`).join(", ") ||
-    "None";
-
-  const unitPrice =
-    zipperOption === "with_zipper" ? PRICING.withZipper : PRICING.withoutZipper;
-  const totalAmount = totalQty * unitPrice;
+  const totalQty = items.length;
+  const totalAmount = items.reduce((sum, it) => sum + it.price, 0);
   const paidAmount =
     paymentType === "full" ? totalAmount : totalQty * PRICING.preorderAdvance;
-  const dueAmount = totalAmount - paidAmount;
+  const dueAmount = Math.max(0, totalAmount - paidAmount);
 
-  const updateSizeCount = (s: HoodieSize, delta: number) => {
-    setSizeCounts((prev) => {
-      const nextVal = Math.max(0, Math.min(20, prev[s] + delta));
-      const nextTotal =
-        Object.entries(prev).reduce(
-          (acc, [k, v]) => acc + (k === s ? nextVal : v),
-          0
-        );
-      if (nextTotal > 30) return prev;
-      return { ...prev, [s]: nextVal };
-    });
+  const uniqueZippers = new Set(items.map((it) => it.zipper));
+  const combinedZipperOption: ZipperOption =
+    uniqueZippers.size > 1
+      ? "mixed"
+      : items[0]?.zipper ?? "without_zipper";
+
+  // Compact human-readable breakdown (e.g. "L (No Zipper), XL (Zipper)")
+  const sizeSummary = items
+    .map(
+      (it) =>
+        `${it.size} (${it.zipper === "with_zipper" ? "Zipper" : "No Zipper"})`
+    )
+    .join(", ");
+
+  const updateItemSize = (index: number, size: HoodieSize) => {
+    setItems((prev) =>
+      prev.map((it, idx) => (idx === index ? { ...it, size } : it))
+    );
+  };
+
+  const updateItemZipper = (index: number, zipper: ItemZipper) => {
+    const price =
+      zipper === "with_zipper" ? PRICING.withZipper : PRICING.withoutZipper;
+    setItems((prev) =>
+      prev.map((it, idx) => (idx === index ? { ...it, zipper, price } : it))
+    );
+  };
+
+  const addHoodie = () => {
+    if (items.length >= 15) return;
+    setItems((prev) => [
+      ...prev,
+      { size: "L", zipper: "without_zipper", price: PRICING.withoutZipper },
+    ]);
+  };
+
+  const removeHoodie = (index: number) => {
+    if (items.length <= 1) return;
+    setItems((prev) => prev.filter((_, idx) => idx !== index));
   };
 
   const copyText = async (
@@ -158,11 +173,6 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
     e.preventDefault();
     setErrorMsg(null);
 
-    if (totalQty < 1) {
-      setErrorMsg("Please select at least 1 hoodie size.");
-      return;
-    }
-
     if (
       !studentId.trim() ||
       !batch.trim() ||
@@ -175,6 +185,8 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
       return;
     }
 
+    const avgUnitPrice = Math.round(totalAmount / Math.max(1, totalQty));
+
     setSubmitting(true);
     try {
       const { data, error } = await supabase.rpc("place_math_order", {
@@ -185,11 +197,11 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
         p_bkash_no: bkashNo.trim(),
         p_transaction_id: transactionId.trim().toUpperCase(),
         p_size: sizeSummary,
-        p_size_breakdown: selectedBreakdown,
-        p_zipper_option: zipperOption,
+        p_size_breakdown: items,
+        p_zipper_option: combinedZipperOption,
         p_quantity: totalQty,
         p_payment_type: paymentType,
-        p_unit_price: unitPrice,
+        p_unit_price: avgUnitPrice,
         p_total_amount: totalAmount,
         p_paid_amount: paidAmount,
         p_due_amount: dueAmount,
@@ -197,7 +209,7 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
 
       if (error || !data) {
         setErrorMsg(
-          `Could not save order (${error?.message ?? "no response"}). Run supabase/schema.sql in Supabase SQL Editor first.`
+          `Could not save order (${error?.message ?? "no response"}). Please retry.`
         );
         setSubmitting(false);
         return;
@@ -229,9 +241,7 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
         { p_student_id: clean }
       );
       if (error) {
-        setTrackError(
-          `Lookup failed (${error.message}). Run supabase/schema.sql in Supabase SQL Editor first.`
-        );
+        setTrackError(`Lookup failed (${error.message}).`);
         setTrackedOrders(null);
         return;
       }
@@ -435,7 +445,7 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
                     <div className="grid grid-cols-3 gap-4 border-y border-[#e8d9c8]/10 py-3.5 text-xs sm:text-sm">
                       <div>
                         <p className="text-[11px] text-[#e8d9c8]/50 uppercase">
-                          Hoodies ({ord.quantity})
+                          Items ({ord.quantity})
                         </p>
                         <p className="mt-0.5 font-bold text-white">
                           {ord.size}
@@ -454,7 +464,7 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
                           Due
                         </p>
                         <p className="mt-0.5 font-bold text-white">
-                          {ord.payment_type === "full" && !PRICING.isTBA
+                          {ord.payment_type === "full"
                             ? "৳0"
                             : formatMoneyOrTBA(ord.due_amount)}
                         </p>
@@ -572,9 +582,9 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
             <div className="mt-6 grid grid-cols-2 gap-4 rounded-2xl border border-[#e8d9c8]/12 bg-[#050609] p-4 text-left text-sm sm:grid-cols-4">
               <div className="col-span-2 sm:col-span-1">
                 <p className="text-[11px] text-[#e8d9c8]/50 uppercase">
-                  Hoodies ({confirmedOrder.quantity})
+                  Items ({confirmedOrder.quantity})
                 </p>
-                <p className="mt-0.5 font-bold text-white">
+                <p className="mt-0.5 text-xs font-bold text-white">
                   {confirmedOrder.size}
                 </p>
               </div>
@@ -593,7 +603,7 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
               <div>
                 <p className="text-[11px] text-[#e8d9c8]/50 uppercase">Due</p>
                 <p className="mt-0.5 font-bold text-white">
-                  {confirmedOrder.payment_type === "full" && !PRICING.isTBA
+                  {confirmedOrder.payment_type === "full"
                     ? "৳0"
                     : formatMoneyOrTBA(confirmedOrder.due_amount)}
                 </p>
@@ -637,22 +647,123 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
         </div>
       )}
 
-      {/* DEAD-SIMPLE FORM-FIRST CHECKOUT */}
+      {/* ULTRA-SIMPLE 3-PART ORDER FORM */}
       {mode === "order" && !confirmedOrder && (
         <form
           onSubmit={handleSubmit}
           className="space-y-7 rounded-3xl border border-[#e8d9c8]/12 bg-[#0b0d13] p-5 sm:p-8"
         >
-          {/* 1. Your Details & Payment Proof (6 Form Inputs First & Center) */}
-          <div className="space-y-4">
+          {/* PART 1: Your Hoodies (independent Size + Zipper per hoodie) */}
+          <div className="space-y-3.5">
             <div className="flex items-center justify-between">
               <p className="text-xs font-bold tracking-[0.08em] text-[#f94137] uppercase">
-                1. Your Details &amp; bKash Proof
+                1. Choose Your Hoodie{items.length > 1 ? "s" : ""}
               </p>
-              <span className="text-[11px] font-semibold text-[#e8d9c8]/50">
-                All fields required
-              </span>
+              <button
+                type="button"
+                onClick={onOpenSizeGuide}
+                className="inline-flex min-h-[32px] items-center gap-1.5 text-xs font-semibold text-[#e8d9c8]/80 touch-manipulation hover:text-[#f94137]"
+              >
+                <Ruler className="h-3.5 w-3.5 text-[#f94137]" />
+                Size Guide
+              </button>
             </div>
+
+            <div className="space-y-3">
+              {items.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-2xl border border-[#e8d9c8]/12 bg-[#050609] p-3.5 sm:p-4"
+                >
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="text-xs font-bold text-white">
+                      Hoodie #{idx + 1} ·{" "}
+                      <span className="text-[#f94137]">৳{item.price}</span>
+                    </span>
+                    {items.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeHoodie(idx)}
+                        aria-label={`Remove Hoodie ${idx + 1}`}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#e8d9c8]/55 touch-manipulation hover:text-[#f94137]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Remove
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Size row */}
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {SIZE_LIST.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => updateItemSize(idx, s)}
+                        className={`min-h-[42px] rounded-xl border text-xs font-extrabold touch-manipulation transition-all sm:text-sm ${
+                          item.size === s
+                            ? "border-[#f94137] bg-[#f94137] text-white"
+                            : "border-[#e8d9c8]/15 bg-[#0b0d13] text-[#e8d9c8]/75 hover:border-[#e8d9c8]/40"
+                        }`}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Zipper toggle for THIS hoodie */}
+                  <div className="mt-2.5 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => updateItemZipper(idx, "without_zipper")}
+                      className={`min-h-[42px] rounded-xl border px-3 text-xs font-bold touch-manipulation transition-all ${
+                        item.zipper === "without_zipper"
+                          ? "border-[#f94137] bg-[#f94137]/15 text-white"
+                          : "border-[#e8d9c8]/12 bg-[#0b0d13] text-[#e8d9c8]/65 hover:border-[#e8d9c8]/35"
+                      }`}
+                    >
+                      Without Zipper · ৳{PRICING.withoutZipper}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateItemZipper(idx, "with_zipper")}
+                      className={`min-h-[42px] rounded-xl border px-3 text-xs font-bold touch-manipulation transition-all ${
+                        item.zipper === "with_zipper"
+                          ? "border-[#f94137] bg-[#f94137]/15 text-white"
+                          : "border-[#e8d9c8]/12 bg-[#0b0d13] text-[#e8d9c8]/65 hover:border-[#e8d9c8]/35"
+                      }`}
+                    >
+                      With Zipper · ৳{PRICING.withZipper}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                onClick={addHoodie}
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-dashed border-[#e8d9c8]/30 px-4 text-xs font-bold text-[#e8d9c8] touch-manipulation transition-colors hover:border-[#f94137] hover:text-[#f94137]"
+              >
+                <Plus className="h-4 w-4" />
+                Add Another Hoodie
+              </button>
+
+              <p className="text-xs font-bold text-[#e8d9c8]">
+                Total ({totalQty} {totalQty === 1 ? "hoodie" : "hoodies"}):{" "}
+                <span className="text-base text-[#f94137]">
+                  ৳{totalAmount.toLocaleString()}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          {/* PART 2: Your Info */}
+          <div className="space-y-4 border-t border-[#e8d9c8]/10 pt-6">
+            <p className="text-xs font-bold tracking-[0.08em] text-[#f94137] uppercase">
+              2. Your Details
+            </p>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
@@ -735,147 +846,13 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
               </div>
 
               <BatchWheelPicker value={batch} onChange={setBatch} />
-
-              <div className="sm:col-span-2">
-                <label
-                  htmlFor="transaction_id"
-                  className="mb-1.5 block text-xs font-semibold text-[#e8d9c8]/75"
-                >
-                  bKash Transaction ID (TrxID)
-                </label>
-                <input
-                  id="transaction_id"
-                  type="text"
-                  autoCapitalize="characters"
-                  required
-                  placeholder="e.g. BL94X7K2M1"
-                  value={transactionId}
-                  onChange={(e) => setTransactionId(e.target.value)}
-                  className="min-h-[48px] w-full rounded-xl border border-[#e8d9c8]/15 bg-[#050609] px-4 text-base font-bold tracking-wider text-white uppercase placeholder-[#e8d9c8]/30 outline-none focus:border-[#f94137]"
-                />
-              </div>
             </div>
           </div>
 
-          {/* 2. Pick Hoodie Size(s): Supports multiple different sizes cleanly */}
-          <div className="space-y-3 border-t border-[#e8d9c8]/10 pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold tracking-[0.08em] text-[#f94137] uppercase">
-                  2. Select Size &amp; Quantity
-                </p>
-                <p className="mt-0.5 text-xs text-[#e8d9c8]/60">
-                  Ordering multiple? Tap + on each size you need.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenSizeGuide}
-                className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#e8d9c8] touch-manipulation hover:text-[#f94137]"
-              >
-                <Ruler className="h-3.5 w-3.5 text-[#f94137]" />
-                Size Guide
-              </button>
-            </div>
-
-            <div className="grid grid-cols-5 gap-2">
-              {SIZE_LIST.map((s) => {
-                const count = sizeCounts[s];
-                const active = count > 0;
-                return (
-                  <div
-                    key={s}
-                    className={`flex flex-col items-center justify-between rounded-xl border p-2 transition-colors ${
-                      active
-                        ? "border-[#f94137] bg-[#f94137]/12"
-                        : "border-[#e8d9c8]/15 bg-[#050609]"
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => updateSizeCount(s, count === 0 ? 1 : 0)}
-                      className="text-sm font-extrabold text-white touch-manipulation"
-                    >
-                      {s}
-                    </button>
-                    <div className="mt-1.5 flex w-full items-center justify-between gap-0.5">
-                      <button
-                        type="button"
-                        onClick={() => updateSizeCount(s, -1)}
-                        disabled={count === 0}
-                        aria-label={`Remove size ${s}`}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-[#e8d9c8]/75 touch-manipulation hover:bg-white/10 disabled:opacity-25"
-                      >
-                        <Minus className="h-3 w-3" />
-                      </button>
-                      <span
-                        className={`text-xs font-extrabold ${
-                          active ? "text-[#f94137]" : "text-[#e8d9c8]/45"
-                        }`}
-                      >
-                        {count}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => updateSizeCount(s, 1)}
-                        aria-label={`Add size ${s}`}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-[#e8d9c8]/75 touch-manipulation hover:bg-white/10"
-                      >
-                        <Plus className="h-3 w-3" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <p className="text-xs font-semibold text-[#e8d9c8]/80">
-              Selected ({totalQty} {totalQty === 1 ? "hoodie" : "hoodies"}):{" "}
-              <span className="text-[#f94137]">{sizeSummary}</span>
-            </p>
-
-            {/* Zipper Style Option */}
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => setZipperOption("without_zipper")}
-                className={`flex min-h-[54px] items-center justify-between rounded-xl border px-3.5 py-2 text-left touch-manipulation transition-all ${
-                  zipperOption === "without_zipper"
-                    ? "border-[#f94137] bg-[#f94137]/12"
-                    : "border-[#e8d9c8]/15 bg-[#050609]"
-                }`}
-              >
-                <span className="text-xs font-bold text-white sm:text-sm">
-                  Without Zipper
-                </span>
-                <span className="text-sm font-extrabold text-[#f94137]">
-                  ৳{PRICING.withoutZipper}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setZipperOption("with_zipper")}
-                className={`flex min-h-[54px] items-center justify-between rounded-xl border px-3.5 py-2 text-left touch-manipulation transition-all ${
-                  zipperOption === "with_zipper"
-                    ? "border-[#f94137] bg-[#f94137]/12"
-                    : "border-[#e8d9c8]/15 bg-[#050609]"
-                }`}
-              >
-                <span className="text-xs font-bold text-white sm:text-sm">
-                  With Zipper
-                </span>
-                <span className="text-sm font-extrabold text-[#f94137]">
-                  ৳{PRICING.withZipper}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* 3. Payment Option & bKash Number */}
-          <div className="space-y-3 border-t border-[#e8d9c8]/10 pt-6">
+          {/* PART 3: bKash Payment & TrxID */}
+          <div className="space-y-4 border-t border-[#e8d9c8]/10 pt-6">
             <p className="text-xs font-bold tracking-[0.08em] text-[#f94137] uppercase">
-              3. Payment &amp; Send Money
+              3. bKash Payment &amp; TrxID
             </p>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
@@ -918,7 +895,7 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
               <div className="flex items-center justify-between gap-3 rounded-xl border border-[#e8d9c8]/15 bg-[#050609] px-4 py-3 sm:col-span-6">
                 <div>
                   <p className="text-[10px] font-bold tracking-[0.06em] text-[#e8d9c8]/55 uppercase">
-                    bKash Send Money
+                    Send {formatMoneyOrTBA(paidAmount)} via bKash
                   </p>
                   <p className="text-sm font-extrabold text-white">
                     {BKASH_RECEIVER}
@@ -942,6 +919,25 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
                   )}
                 </button>
               </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="transaction_id"
+                className="mb-1.5 block text-xs font-semibold text-[#e8d9c8]/75"
+              >
+                bKash Transaction ID (TrxID)
+              </label>
+              <input
+                id="transaction_id"
+                type="text"
+                autoCapitalize="characters"
+                required
+                placeholder="e.g. BL94X7K2M1"
+                value={transactionId}
+                onChange={(e) => setTransactionId(e.target.value)}
+                className="min-h-[48px] w-full rounded-xl border border-[#e8d9c8]/15 bg-[#050609] px-4 text-base font-bold tracking-wider text-white uppercase placeholder-[#e8d9c8]/30 outline-none focus:border-[#f94137]"
+              />
             </div>
           </div>
 

@@ -18,7 +18,7 @@ create table public.orders (
   transaction_id text not null,
   size text not null,
   size_breakdown jsonb not null default '[]'::jsonb,
-  zipper_option text not null default 'without_zipper' check (zipper_option in ('without_zipper', 'with_zipper')),
+  zipper_option text not null default 'without_zipper' check (zipper_option in ('without_zipper', 'with_zipper', 'mixed')),
   quantity integer not null default 1 check (quantity >= 1 and quantity <= 30),
   payment_type text not null check (payment_type in ('full', 'preorder')),
   unit_price integer not null default 699,
