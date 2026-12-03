@@ -1,13 +1,7 @@
--- Run this once in your Supabase Dashboard > SQL Editor
--- Project: mcbiywudbkstzmgwbryx
+-- Run in Supabase Dashboard > SQL Editor (Project: mcbiywudbkstzmgwbryx)
+create extension if not exists pgcrypto;
 
-drop function if exists public.place_math23_order;
-drop function if exists public.place_math_order;
-drop function if exists public.track_orders_by_student_id;
-drop function if exists public.unlock_payment_slip;
-drop table if exists public.orders;
-
-create table public.orders (
+create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(),
   order_code text unique not null,
   student_id text not null,
@@ -33,6 +27,20 @@ create index if not exists orders_student_id_idx
   on public.orders (lower(trim(student_id)));
 
 alter table public.orders enable row level security;
+
+-- Private admin passcode store (RLS locked: no public policies)
+create table if not exists public.admin_settings (
+  key text primary key,
+  passcode_hash text not null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.admin_settings enable row level security;
+
+-- Set coordinator passcode via SQL Editor (replace placeholder before running manually)
+insert into public.admin_settings (key, passcode_hash)
+values ('trackorder_passcode', crypt('CHANGE_ME_IN_SUPABASE', gen_salt('bf')))
+on conflict (key) do nothing;
 
 -- 1. Place order & atomically assign Student-ID-based Order ID (e.g. MATH-231246)
 create or replace function public.place_math_order(
@@ -164,7 +172,7 @@ as $$
   order by o.created_at desc;
 $$;
 
--- 3. Protected Payment Slip Unlock: requires exact bKash TrxID so others cannot download your invoice
+-- 3. Protected Payment Slip Unlock (buyer TrxID check)
 create or replace function public.unlock_payment_slip(
   p_order_code text,
   p_transaction_id text
@@ -181,6 +189,73 @@ as $$
   limit 1;
 $$;
 
+-- 4. Secured Admin RPC: List all orders for /trackorder
+create or replace function public.admin_list_orders(p_passcode text)
+returns setof public.orders
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_hash text;
+begin
+  select passcode_hash into v_hash
+  from public.admin_settings
+  where key = 'trackorder_passcode';
+
+  if v_hash is null or crypt(coalesce(p_passcode, ''), v_hash) <> v_hash then
+    raise exception 'Invalid admin passcode';
+  end if;
+
+  return query
+  select *
+  from public.orders
+  order by created_at desc;
+end;
+$$;
+
+-- 5. Secured Admin RPC: Update order status and/or paid amount on /trackorder
+create or replace function public.admin_update_order(
+  p_passcode text,
+  p_order_id uuid,
+  p_status text default null,
+  p_paid_amount integer default null
+)
+returns public.orders
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_hash text;
+  v_row public.orders;
+begin
+  select passcode_hash into v_hash
+  from public.admin_settings
+  where key = 'trackorder_passcode';
+
+  if v_hash is null or crypt(coalesce(p_passcode, ''), v_hash) <> v_hash then
+    raise exception 'Invalid admin passcode';
+  end if;
+
+  update public.orders
+  set
+    status = coalesce(p_status, status),
+    paid_amount = coalesce(p_paid_amount, paid_amount),
+    due_amount = greatest(0, total_amount - coalesce(p_paid_amount, paid_amount))
+  where id = p_order_id
+  returning * into v_row;
+
+  if v_row.id is null then
+    raise exception 'Order not found';
+  end if;
+
+  return v_row;
+end;
+$$;
+
 grant execute on function public.place_math_order to anon, authenticated;
 grant execute on function public.track_orders_by_student_id to anon, authenticated;
 grant execute on function public.unlock_payment_slip to anon, authenticated;
+grant execute on function public.admin_list_orders to anon, authenticated;
+grant execute on function public.admin_update_order to anon, authenticated;
