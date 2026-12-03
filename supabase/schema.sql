@@ -254,8 +254,35 @@ begin
 end;
 $$;
 
+-- 6. Secured Admin RPC: Delete an order from /trackorder
+create or replace function public.admin_delete_order(
+  p_passcode text,
+  p_order_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_hash text;
+begin
+  select passcode_hash into v_hash
+  from public.admin_settings
+  where key = 'trackorder_passcode';
+
+  if v_hash is null or crypt(coalesce(p_passcode, ''), v_hash) <> v_hash then
+    raise exception 'Invalid admin passcode';
+  end if;
+
+  delete from public.orders where id = p_order_id;
+  return found;
+end;
+$$;
+
 grant execute on function public.place_math_order to anon, authenticated;
 grant execute on function public.track_orders_by_student_id to anon, authenticated;
 grant execute on function public.unlock_payment_slip to anon, authenticated;
 grant execute on function public.admin_list_orders to anon, authenticated;
 grant execute on function public.admin_update_order to anon, authenticated;
+grant execute on function public.admin_delete_order to anon, authenticated;

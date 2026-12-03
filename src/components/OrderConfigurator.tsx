@@ -24,11 +24,14 @@ import {
 } from "@/lib/supabase";
 import { PRICING, formatMoneyOrTBA } from "@/lib/pricing";
 import { downloadPaymentSlip } from "@/lib/paymentSlip";
-import { BatchWheelPicker } from "@/components/BatchWheelPicker";
+import {
+  BATCH_OPTIONS,
+  BatchWheelPicker,
+} from "@/components/BatchWheelPicker";
 import { SlotButton } from "@/components/SlotButton";
 
 const BKASH_RECEIVER = "01XXXXXXXXX";
-const SIZE_LIST: HoodieSize[] = ["S", "M", "L", "XL", "XXL"];
+const SIZE_LIST: HoodieSize[] = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
 
 const STATUS_META: Record<
   OrderStatus,
@@ -694,7 +697,7 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
                   </div>
 
                   {/* Size row */}
-                  <div className="grid grid-cols-5 gap-1.5">
+                  <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
                     {SIZE_LIST.map((s) => (
                       <button
                         key={s}
@@ -797,9 +800,19 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
                   type="text"
                   inputMode="numeric"
                   required
-                  placeholder="231201"
+                  placeholder="231246 / 001219"
                   value={studentId}
-                  onChange={(e) => setStudentId(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setStudentId(val);
+                    const digits = val.replace(/\D/g, "");
+                    if (digits.length >= 2) {
+                      const candidate = `'${digits.slice(0, 2)}`;
+                      if (BATCH_OPTIONS.includes(candidate)) {
+                        setBatch(candidate);
+                      }
+                    }
+                  }}
                   className="min-h-[48px] w-full rounded-xl border border-[#e8d9c8]/15 bg-[#050609] px-4 text-base font-medium text-white placeholder-[#e8d9c8]/30 outline-none focus:border-[#f94137]"
                 />
               </div>

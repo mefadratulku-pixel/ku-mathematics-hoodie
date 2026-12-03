@@ -24,7 +24,7 @@ export const MEDIA_ASSETS = {
   stage3: `${supabaseUrl}/storage/v1/object/public/media/stage-3.png`,
 } as const;
 
-export type HoodieSize = "S" | "M" | "L" | "XL" | "XXL";
+export type HoodieSize = "XS" | "S" | "M" | "L" | "XL" | "XXL" | "XXXL";
 export type ItemZipper = "without_zipper" | "with_zipper";
 export type ZipperOption = ItemZipper | "mixed";
 export type PaymentType = "full" | "preorder";

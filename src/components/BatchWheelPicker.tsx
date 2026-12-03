@@ -25,17 +25,27 @@ export function BatchWheelPicker({ value, onChange }: BatchWheelPickerProps) {
   const [scrollPos, setScrollPos] = useState(initialIndex * ITEM_HEIGHT);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const hasMountedRef = useRef(false);
+
   useEffect(() => {
     const el = scrollerRef.current;
     if (!el) return;
     const idx = BATCH_OPTIONS.indexOf(value);
-    if (idx >= 0) {
-      el.scrollTop = idx * ITEM_HEIGHT;
-      setScrollPos(idx * ITEM_HEIGHT);
+    if (idx < 0) return;
+
+    const targetTop = idx * ITEM_HEIGHT;
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      el.scrollTop = targetTop;
+      setScrollPos(targetTop);
+      return;
     }
-    // Run once on mount or external reset
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+
+    if (Math.abs(el.scrollTop - targetTop) > ITEM_HEIGHT / 2) {
+      el.scrollTo({ top: targetTop, behavior: "smooth" });
+      setScrollPos(targetTop);
+    }
+  }, [value]);
 
   const snapToIndex = (idx: number) => {
     const clamped = Math.max(0, Math.min(BATCH_OPTIONS.length - 1, idx));

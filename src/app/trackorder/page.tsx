@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Search,
   Settings2,
+  Trash2,
 } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import { downloadPaymentSlip } from "@/lib/paymentSlip";
@@ -69,6 +70,7 @@ export default function TrackOrderAdminPage() {
 
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<
     "all" | "pending" | "confirmed" | "ready" | "delivered" | "due"
@@ -168,6 +170,23 @@ export default function TrackOrderAdminPage() {
         setOrders((prev) =>
           prev.map((row) => (row.id === updated.id ? updated : row))
         );
+      }
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const deleteOrder = async (order: OrderRecord) => {
+    if (!activePasscode || !order.id) return;
+    setUpdatingId(order.id);
+    try {
+      const { error } = await supabase.rpc("admin_delete_order", {
+        p_passcode: activePasscode,
+        p_order_id: order.id,
+      });
+      if (!error) {
+        setOrders((prev) => prev.filter((row) => row.id !== order.id));
+        setConfirmDeleteId(null);
       }
     } finally {
       setUpdatingId(null);
@@ -683,15 +702,48 @@ export default function TrackOrderAdminPage() {
                       WA: Delivered
                     </a>
 
-                    {/* Download Slip */}
-                    <button
-                      type="button"
-                      onClick={() => downloadPaymentSlip(order)}
-                      className="ml-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#e8d9c8]/15 px-3 text-xs font-bold text-[#e8d9c8]/75 touch-manipulation hover:border-[#f94137] hover:text-[#f94137]"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Slip
-                    </button>
+                    {/* Download Slip & 2-Step Protected Delete */}
+                    <div className="ml-auto flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => downloadPaymentSlip(order)}
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#e8d9c8]/15 px-3 text-xs font-bold text-[#e8d9c8]/75 touch-manipulation hover:border-[#f94137] hover:text-[#f94137]"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Slip
+                      </button>
+
+                      {confirmDeleteId === order.id ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => deleteOrder(order)}
+                            className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-[#f94137] px-3 text-xs font-bold text-white touch-manipulation hover:bg-[#d92f26] disabled:opacity-50"
+                          >
+                            Confirm Delete
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="inline-flex min-h-[40px] items-center rounded-xl border border-[#e8d9c8]/20 px-2.5 text-xs font-bold text-[#e8d9c8]/70 touch-manipulation hover:text-white"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setConfirmDeleteId(order.id ?? null)}
+                          aria-label={`Delete order ${order.order_code}`}
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#f94137]/25 bg-[#f94137]/[0.06] px-3 text-xs font-bold text-[#f94137] touch-manipulation hover:bg-[#f94137] hover:text-white disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
