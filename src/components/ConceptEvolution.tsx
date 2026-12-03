@@ -174,6 +174,8 @@ export function ConceptEvolution() {
                   <img
                     src={st.image}
                     alt={st.alt}
+                    loading="lazy"
+                    decoding="async"
                     className="h-12 w-auto object-contain select-none sm:h-14"
                   />
                 </button>
@@ -223,6 +225,8 @@ export function ConceptEvolution() {
             <img
               src={MEDIA_ASSETS.designBack}
               alt="Crimson 1999 stamp with Stage 3 waveform"
+              loading="lazy"
+              decoding="async"
               className={`block w-full transition-all duration-500 select-none ${
                 xrayPattern ? "opacity-20 grayscale" : "opacity-100"
               }`}
@@ -239,6 +243,8 @@ export function ConceptEvolution() {
                 <img
                   src={MEDIA_ASSETS.stage3}
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-contain p-1 brightness-125"
                 />
               )}

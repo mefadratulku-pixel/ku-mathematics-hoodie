@@ -8,20 +8,25 @@ const supabaseAnonKey =
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1jYml5d3VkYmtzdHptZ3dicnl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMDk0NDMsImV4cCI6MjExMTg4NTQ0M30._bJrbNBiH8ghQ6Cxr-SZgliJOZLwphSimoMmbbIkGNo";
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+  },
+});
 
 export const MEDIA_ASSETS = {
-  heroVideo: `${supabaseUrl}/storage/v1/object/public/media/hero.mp4?v=2`,
+  heroVideo: `${supabaseUrl}/storage/v1/object/public/media/hero-v3.mp4`,
   heroPoster: `${supabaseUrl}/storage/v1/object/public/media/hero-poster.jpg`,
-  hoodieFront: `${supabaseUrl}/storage/v1/object/public/media/hoodie-front.png`,
-  hoodieFrontZipper: `${supabaseUrl}/storage/v1/object/public/media/hoodie-front-zipper.png`,
-  hoodieBack: `${supabaseUrl}/storage/v1/object/public/media/hoodie-back.png`,
-  designFront: `${supabaseUrl}/storage/v1/object/public/media/design-front.png`,
-  designBack: `${supabaseUrl}/storage/v1/object/public/media/design-back.png`,
-  conceptRoots: `${supabaseUrl}/storage/v1/object/public/media/concept-roots.jpg`,
-  stage1: `${supabaseUrl}/storage/v1/object/public/media/stage-1.png`,
-  stage2: `${supabaseUrl}/storage/v1/object/public/media/stage-2.png`,
-  stage3: `${supabaseUrl}/storage/v1/object/public/media/stage-3.png`,
+  hoodieFront: `${supabaseUrl}/storage/v1/object/public/media/hoodie-front.webp`,
+  hoodieFrontZipper: `${supabaseUrl}/storage/v1/object/public/media/hoodie-front-zipper.webp`,
+  hoodieBack: `${supabaseUrl}/storage/v1/object/public/media/hoodie-back.webp`,
+  designFront: `${supabaseUrl}/storage/v1/object/public/media/design-front.webp`,
+  designBack: `${supabaseUrl}/storage/v1/object/public/media/design-back.webp`,
+  stage1: `${supabaseUrl}/storage/v1/object/public/media/stage-1.webp`,
+  stage2: `${supabaseUrl}/storage/v1/object/public/media/stage-2.webp`,
+  stage3: `${supabaseUrl}/storage/v1/object/public/media/stage-3.webp`,
 } as const;
 
 export type HoodieSize = "XS" | "S" | "M" | "L" | "XL" | "XXL" | "XXXL";

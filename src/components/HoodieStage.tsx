@@ -152,6 +152,8 @@ function GarmentViewport({
         <img
           src={item.image}
           alt={item.alt}
+          loading="lazy"
+          decoding="async"
           className={`h-full w-full object-contain drop-shadow-[0_24px_30px_rgba(5,6,9,0.26)] select-none will-change-transform ${
             continuous
               ? ""
@@ -178,6 +180,8 @@ function GarmentViewport({
           <img
             src={item.plate}
             alt={item.plateAlt}
+            loading="lazy"
+            decoding="async"
             className="max-h-full w-full object-contain drop-shadow-[0_24px_45px_rgba(0,0,0,0.85)] select-none"
           />
         </div>
@@ -272,7 +276,12 @@ function MobileScrollGarment({ item }: { item: GarmentItem }) {
   );
 }
 
-export function HoodieStage() {
+interface HoodieStageProps {
+  onOrderNow?: () => void;
+  onTrackOrder?: () => void;
+}
+
+export function HoodieStage({ onOrderNow, onTrackOrder }: HoodieStageProps) {
   const [variant, setVariant] = useState<ItemZipper>("without_zipper");
   const [focused, setFocused] = useState<"front" | "back" | null>(null);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -379,7 +388,8 @@ export function HoodieStage() {
                 </p>
               </div>
               <SlotButton
-                href="#order"
+                href={onOrderNow ? undefined : "#order"}
+                onClick={onOrderNow}
                 label="Order Now"
                 variant="dark"
                 className="min-h-[46px]"
@@ -455,14 +465,24 @@ export function HoodieStage() {
               ৳699 / ৳749
             </p>
           </div>
-          <div className="flex items-end justify-start sm:justify-end">
-            <a
-              href="#order"
+          <div className="flex flex-wrap items-end justify-start gap-4 sm:justify-end">
+            {onTrackOrder && (
+              <button
+                type="button"
+                onClick={onTrackOrder}
+                className="inline-flex min-h-[44px] items-center text-sm font-extrabold tracking-[-0.03em] text-[#050609]/75 uppercase underline decoration-[#050609]/25 underline-offset-4 touch-manipulation transition-colors hover:text-[#f94137]"
+              >
+                Track Order
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onOrderNow}
               className="group inline-flex min-h-[44px] items-center gap-2 text-sm font-extrabold tracking-[-0.03em] text-[#f94137] uppercase touch-manipulation"
             >
-              Proceed to Form
+              Order Now
               <ArrowDownRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:translate-y-0.5" />
-            </a>
+            </button>
           </div>
         </div>
       </div>

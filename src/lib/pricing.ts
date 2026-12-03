@@ -2,9 +2,11 @@ export const PRICING = {
   isTBA: false,
   withoutZipper: 699,
   withZipper: 749,
-  preorderAdvance: 0,
+  preorderAdvance: 100,
   unitPriceLabel: "From ৳699",
-  preorderLabel: "TBA",
+  preorderLabel: "৳100",
+  paymentReceiver: "01790761454",
+  paymentChannels: "bKash · Rocket · Nagad",
 } as const;
 
 export function formatMoneyOrTBA(amount: number): string {

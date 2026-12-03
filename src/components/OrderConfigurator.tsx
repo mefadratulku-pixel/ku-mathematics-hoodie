@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import {
+  AlertTriangle,
   Check,
   Copy,
   Download,
@@ -30,7 +31,7 @@ import {
 } from "@/components/BatchWheelPicker";
 import { SlotButton } from "@/components/SlotButton";
 
-const BKASH_RECEIVER = "01XXXXXXXXX";
+const PAYMENT_RECEIVER = PRICING.paymentReceiver;
 const SIZE_LIST: HoodieSize[] = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
 
 const STATUS_META: Record<
@@ -38,7 +39,7 @@ const STATUS_META: Record<
   { badge: string; hint: string; step: number; isConfirmed: boolean }
 > = {
   pending: {
-    badge: "Submitted · Verifying bKash",
+    badge: "Submitted · Verifying Payment",
     hint: "Saved. Coordinators will verify your TrxID and confirm shortly.",
     step: 1,
     isConfirmed: false,
@@ -73,10 +74,16 @@ const TRACK_STEPS = ["Submitted", "Confirmed", "Production", "Ready"];
 
 interface OrderConfiguratorProps {
   onOpenSizeGuide: () => void;
+  mode: "order" | "track";
+  onModeChange: (mode: "order" | "track") => void;
 }
 
-export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
-  const [mode, setMode] = useState<"order" | "track">("order");
+export function OrderConfigurator({
+  onOpenSizeGuide,
+  mode,
+  onModeChange,
+}: OrderConfiguratorProps) {
+  const setMode = onModeChange;
 
   // Simple per-hoodie list: each hoodie has its own independent Size + Zipper choice
   const [items, setItems] = useState<HoodieOrderItem[]>([
@@ -266,7 +273,8 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
     if (!trx) {
       setUnlockErrors((prev) => ({
         ...prev,
-        [orderCode]: "Enter your bKash Transaction ID to unlock your invoice.",
+        [orderCode]:
+          "Enter your Transaction ID (bKash / Rocket / Nagad) to unlock your invoice.",
       }));
       return;
     }
@@ -467,8 +475,8 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
                           Due
                         </p>
                         <p className="mt-0.5 font-bold text-white">
-                          {ord.payment_type === "full"
-                            ? "৳0"
+                          {ord.due_amount <= 0
+                            ? "৳0 (Fully Paid)"
                             : formatMoneyOrTBA(ord.due_amount)}
                         </p>
                       </div>
@@ -482,6 +490,8 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
                             downloadPaymentSlip({
                               ...unlocked,
                               status: ord.status,
+                              paid_amount: ord.paid_amount,
+                              due_amount: ord.due_amount,
                             })
                           }
                           className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#f94137] px-5 py-2 text-xs font-bold text-white touch-manipulation transition-colors hover:bg-[#e13229] sm:w-auto"
@@ -493,13 +503,13 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
                         <div className="rounded-xl border border-[#e8d9c8]/12 bg-white/[0.02] p-4">
                           <div className="flex items-center gap-2 text-[11px] font-bold text-[#e8d9c8]/75 uppercase">
                             <Lock className="h-3.5 w-3.5 text-[#f94137]" />
-                            Enter bKash TrxID to Download Invoice
+                            Enter Transaction ID to Download Invoice
                           </div>
                           <div className="mt-2.5 flex flex-col gap-2.5 sm:flex-row">
                             <input
                               type="text"
                               autoCapitalize="characters"
-                              placeholder="Your bKash TrxID"
+                              placeholder="Your TrxID (bKash / Rocket / Nagad)"
                               value={trxInputs[ord.order_code] ?? ""}
                               onChange={(e) =>
                                 setTrxInputs((prev) => ({
@@ -606,8 +616,8 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
               <div>
                 <p className="text-[11px] text-[#e8d9c8]/50 uppercase">Due</p>
                 <p className="mt-0.5 font-bold text-white">
-                  {confirmedOrder.payment_type === "full"
-                    ? "৳0"
+                  {confirmedOrder.due_amount <= 0
+                    ? "৳0 (Fully Paid)"
                     : formatMoneyOrTBA(confirmedOrder.due_amount)}
                 </p>
               </div>
@@ -843,7 +853,7 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
                     htmlFor="bkash_no"
                     className="mb-1.5 block text-xs font-semibold text-[#e8d9c8]/75"
                   >
-                    bKash No (Sender)
+                    Sender No (bKash / Rocket / Nagad)
                   </label>
                   <input
                     id="bkash_no"
@@ -862,10 +872,10 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
             </div>
           </div>
 
-          {/* PART 3: bKash Payment & TrxID */}
+          {/* PART 3: Payment & TrxID */}
           <div className="space-y-4 border-t border-[#e8d9c8]/10 pt-6">
             <p className="text-xs font-bold tracking-[0.08em] text-[#f94137] uppercase">
-              3. bKash Payment &amp; TrxID
+              3. Payment ({PRICING.paymentChannels}) &amp; TrxID
             </p>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
@@ -873,7 +883,7 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
                 <button
                   type="button"
                   onClick={() => setPaymentType("full")}
-                  className={`flex min-h-[58px] flex-col justify-center rounded-xl border px-3.5 py-2 text-left touch-manipulation transition-all ${
+                  className={`flex min-h-[62px] flex-col justify-center rounded-xl border px-3.5 py-2 text-left touch-manipulation transition-all ${
                     paymentType === "full"
                       ? "border-[#f94137] bg-[#f94137]/12"
                       : "border-[#e8d9c8]/15 bg-[#050609]"
@@ -890,14 +900,14 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
                 <button
                   type="button"
                   onClick={() => setPaymentType("preorder")}
-                  className={`flex min-h-[58px] flex-col justify-center rounded-xl border px-3.5 py-2 text-left touch-manipulation transition-all ${
+                  className={`flex min-h-[62px] flex-col justify-center rounded-xl border px-3.5 py-2 text-left touch-manipulation transition-all ${
                     paymentType === "preorder"
                       ? "border-[#f94137] bg-[#f94137]/12"
                       : "border-[#e8d9c8]/15 bg-[#050609]"
                   }`}
                 >
                   <span className="text-[11px] font-bold text-[#e8d9c8]/70">
-                    Pre-Order
+                    Pre-Order (৳{PRICING.preorderAdvance}/pc)
                   </span>
                   <span className="text-base font-extrabold text-[#f94137]">
                     {formatMoneyOrTBA(totalQty * PRICING.preorderAdvance)}
@@ -905,19 +915,24 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
                 </button>
               </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-[#e8d9c8]/15 bg-[#050609] px-4 py-3 sm:col-span-6">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-[#f94137]/35 bg-[#f94137]/[0.07] px-4 py-3 sm:col-span-6">
                 <div>
-                  <p className="text-[10px] font-bold tracking-[0.06em] text-[#e8d9c8]/55 uppercase">
-                    Send {formatMoneyOrTBA(paidAmount)} via bKash
+                  <p className="text-[10px] font-bold tracking-[0.06em] text-[#f94137] uppercase">
+                    Send Money {formatMoneyOrTBA(paidAmount)} ({PRICING.paymentChannels})
                   </p>
-                  <p className="text-sm font-extrabold text-white">
-                    {BKASH_RECEIVER}
+                  <p className="text-base font-extrabold text-white">
+                    {PAYMENT_RECEIVER}
                   </p>
+                  {dueAmount > 0 && (
+                    <p className="text-[10px] font-semibold text-[#e8d9c8]/65">
+                      Remaining ৳{dueAmount.toLocaleString()} due on collect
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
-                  onClick={() => copyText(BKASH_RECEIVER, setCopiedBkash)}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#e8d9c8]/20 px-3 text-xs font-bold text-[#e8d9c8] touch-manipulation hover:border-[#f94137] hover:text-[#f94137]"
+                  onClick={() => copyText(PAYMENT_RECEIVER, setCopiedBkash)}
+                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg border border-[#e8d9c8]/20 bg-[#050609] px-3 text-xs font-bold text-[#e8d9c8] touch-manipulation hover:border-[#f94137] hover:text-[#f94137]"
                 >
                   {copiedBkash ? (
                     <>
@@ -934,12 +949,27 @@ export function OrderConfigurator({ onOpenSizeGuide }: OrderConfiguratorProps) {
               </div>
             </div>
 
+            {/* Mandatory Send Money Only Payment Instruction */}
+            <div className="flex items-start gap-3 rounded-xl border border-[#f94137]/50 bg-[#f94137]/12 px-4 py-3">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#f94137]" />
+              <div className="space-y-0.5">
+                <p className="text-xs font-extrabold tracking-[0.06em] text-[#f94137] uppercase">
+                  Send Money Only
+                </p>
+                <p className="text-xs leading-relaxed font-semibold text-[#e8d9c8]">
+                  Use &ldquo;Send Money&rdquo; only on bKash, Rocket, or Nagad.
+                  Your order will not be confirmed under any circumstances
+                  without completing Send Money first.
+                </p>
+              </div>
+            </div>
+
             <div>
               <label
                 htmlFor="transaction_id"
                 className="mb-1.5 block text-xs font-semibold text-[#e8d9c8]/75"
               >
-                bKash Transaction ID (TrxID)
+                Transaction ID (TrxID)
               </label>
               <input
                 id="transaction_id"

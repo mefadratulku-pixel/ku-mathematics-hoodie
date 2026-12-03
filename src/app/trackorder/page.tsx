@@ -75,7 +75,7 @@ export default function TrackOrderAdminPage() {
   const [filter, setFilter] = useState<
     "all" | "pending" | "confirmed" | "ready" | "delivered" | "due"
   >("all");
-  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [autoRefresh, setAutoRefresh] = useState(false);
   const [lastSynced, setLastSynced] = useState<string>("");
 
   const [showTemplates, setShowTemplates] = useState(false);
@@ -129,12 +129,14 @@ export default function TrackOrderAdminPage() {
     }
   }, [fetchOrders]);
 
-  // Auto-refresh every 15s when unlocked so new orders appear live
+  // Optional auto-refresh every 60s when toggled ON (pauses when tab hidden to save egress)
   useEffect(() => {
     if (!activePasscode || !autoRefresh) return;
     const timer = setInterval(() => {
-      fetchOrders(activePasscode, true);
-    }, 15000);
+      if (document.visibilityState === "visible") {
+        fetchOrders(activePasscode, true);
+      }
+    }, 60000);
     return () => clearInterval(timer);
   }, [activePasscode, autoRefresh, fetchOrders]);
 
@@ -593,7 +595,7 @@ export default function TrackOrderAdminPage() {
                     </div>
                     <div>
                       <p className="text-[10px] font-bold text-[#e8d9c8]/45 uppercase">
-                        bKash / TrxID
+                        Sender / TrxID
                       </p>
                       <p className="mt-0.5 font-semibold text-[#e8d9c8]">
                         {order.bkash_no}
@@ -624,7 +626,7 @@ export default function TrackOrderAdminPage() {
                         className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3.5 text-xs font-bold text-sky-300 touch-manipulation hover:bg-sky-500 hover:text-white disabled:opacity-50"
                       >
                         <Check className="h-3.5 w-3.5" />
-                        Confirm bKash
+                        Confirm Payment
                       </button>
                     )}
 

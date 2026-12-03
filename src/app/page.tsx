@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUp, Ruler } from "lucide-react";
+import { ArrowUp, Ruler, Search } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import { HoodieStage } from "@/components/HoodieStage";
 import { Reveal } from "@/components/MotionPrimitives";
@@ -14,11 +14,33 @@ import { MEDIA_ASSETS } from "@/lib/supabase";
 
 export default function HomePage() {
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [orderMode, setOrderMode] = useState<"order" | "track">("order");
   const [footerHighlight, setFooterHighlight] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [inOrderSection, setInOrderSection] = useState(false);
   const footerRef = useRef<HTMLElement>(null);
   const orderSectionRef = useRef<HTMLElement>(null);
+
+  const jumpToOrder = (targetMode: "order" | "track") => {
+    setOrderMode(targetMode);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(
+        null,
+        "",
+        targetMode === "track" ? "#track" : "#order"
+      );
+    }
+    orderSectionRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    if (window.location.hash === "#track") {
+      setOrderMode("track");
+      requestAnimationFrame(() => {
+        orderSectionRef.current?.scrollIntoView({ behavior: "smooth" });
+      });
+    }
+  }, []);
 
   useEffect(() => {
     const fEl = footerRef.current;
@@ -71,20 +93,28 @@ export default function HomePage() {
             <SlotLink href="#contact" label="Contact" />
           </nav>
 
-          <div className="flex items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-1.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setSizeGuideOpen(true)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 px-2 text-xs font-semibold tracking-[-0.02em] text-[#e8d9c8]/80 touch-manipulation transition-colors hover:text-[#e8d9c8]"
+              className="hidden min-h-[38px] items-center gap-1.5 px-2 text-xs font-semibold tracking-[-0.02em] text-[#e8d9c8]/80 touch-manipulation transition-colors hover:text-[#e8d9c8] sm:inline-flex"
             >
               <Ruler className="h-3.5 w-3.5 text-[#f94137]" />
               Size Guide
             </button>
+            <button
+              type="button"
+              onClick={() => jumpToOrder("track")}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#e8d9c8]/30 bg-white/[0.06] px-2.5 text-[11px] font-bold whitespace-nowrap text-[#e8d9c8] touch-manipulation transition-colors hover:border-[#f94137] hover:text-[#f94137] sm:min-h-[38px] sm:px-3.5 sm:text-xs"
+            >
+              <Search className="h-3.5 w-3.5 text-[#f94137]" />
+              Track Order
+            </button>
             <SlotButton
-              href="#order"
+              onClick={() => jumpToOrder("order")}
               label="Order Now"
               variant="crimson"
-              className="hidden !px-4 !py-2 !text-xs md:inline-flex"
+              className="!px-3.5 !py-2 !text-[11px] sm:!px-4 sm:!text-xs"
             />
           </div>
         </div>
@@ -92,7 +122,7 @@ export default function HomePage() {
 
       <main>
         {/* 1. Mobile-First Hero Section: 100svh + Vivid Seamless Video */}
-        <section className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden bg-[#050609] pt-[76px] pb-24 text-[#e8d9c8] md:pb-10">
+        <section className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden bg-[#050609] pt-[76px] pb-28 text-[#e8d9c8] md:pb-10">
           <img
             src={MEDIA_ASSETS.heroPoster}
             alt=""
@@ -104,7 +134,7 @@ export default function HomePage() {
             muted
             loop
             playsInline
-            preload="auto"
+            preload="metadata"
             poster={MEDIA_ASSETS.heroPoster}
             onCanPlay={() => setVideoReady(true)}
             className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-700 ${
@@ -144,7 +174,7 @@ export default function HomePage() {
                   <li>380 GSM Fleece</li>
                   <li>Geometric Chest</li>
                   <li>1999 Stamp Back</li>
-                  <li>bKash / Pre-Order</li>
+                  <li>bKash · Rocket · Nagad</li>
                 </ul>
               </div>
               <div className="h-24 w-[2px] bg-[#f94137]" aria-hidden="true" />
@@ -165,21 +195,21 @@ export default function HomePage() {
               <div className="animate-appear-delay-3 flex items-center gap-6 lg:items-end">
                 <div className="flex w-full flex-col items-start gap-3 sm:w-auto lg:items-end">
                   <p className="max-w-[280px] text-xs leading-relaxed text-[#e8d9c8]/85 sm:text-sm lg:text-right">
-                    380 GSM heavyweight black fleece. Full payment or pre-order
-                    slot.
+                    380 GSM heavyweight black fleece. Full payment or ৳100
+                    pre-order per hoodie.
                   </p>
                   <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:items-center sm:gap-3">
                     <SlotButton
-                      href="#showcase"
-                      label="Inspect Design"
-                      variant="light"
-                      className="min-h-[48px] !px-4"
+                      onClick={() => jumpToOrder("order")}
+                      label={`Order Now · ৳${PRICING.withoutZipper}`}
+                      variant="crimson"
+                      className="min-h-[48px] !px-5"
                     />
                     <SlotButton
-                      href="#order"
-                      label={`Order · ${PRICING.unitPriceLabel}`}
-                      variant="crimson"
-                      className="min-h-[48px] !px-4"
+                      onClick={() => jumpToOrder("track")}
+                      label="Track Order"
+                      variant="light"
+                      className="min-h-[48px] !px-5"
                     />
                   </div>
                 </div>
@@ -189,7 +219,10 @@ export default function HomePage() {
         </section>
 
         {/* 2. Order Now Showcase: Touch-Swipe & 3.0x Macro Zoom */}
-        <HoodieStage />
+        <HoodieStage
+          onOrderNow={() => jumpToOrder("order")}
+          onTrackOrder={() => jumpToOrder("track")}
+        />
 
         {/* 3. Order Form Section */}
         <section
@@ -202,21 +235,23 @@ export default function HomePage() {
               <div className="mx-auto mb-8 flex max-w-3xl flex-col justify-between gap-3 sm:mb-9 sm:flex-row sm:items-end sm:gap-4">
                 <div>
                   <p className="text-xs font-bold tracking-[0.1em] text-[#f94137] uppercase">
-                    Order Form
+                    Order &amp; Tracking
                   </p>
                   <h2 className="mt-1.5 text-[clamp(2.2rem,9vw,4.2rem)] leading-[0.95] font-bold tracking-[-0.06em] text-[#e8d9c8] uppercase">
                     CLAIM YOURS
                   </h2>
                 </div>
                 <p className="max-w-xs text-xs leading-relaxed text-[#e8d9c8]/65 sm:text-sm sm:text-right">
-                  Send bKash, fill out your details, download your invoice, and
-                  collect when ready.
+                  Send Money only via bKash, Rocket, or Nagad, enter your TrxID,
+                  download your invoice, and track anytime.
                 </p>
               </div>
             </Reveal>
 
             <Reveal>
               <OrderConfigurator
+                mode={orderMode}
+                onModeChange={setOrderMode}
                 onOpenSizeGuide={() => setSizeGuideOpen(true)}
               />
             </Reveal>
@@ -259,7 +294,7 @@ export default function HomePage() {
                 Questions &amp; Support
               </p>
               <p className="mt-2 text-lg font-bold tracking-[-0.04em] text-[#262a2d]">
-                Contact via WhatsApp for sizing, bKash verification, or pickup.
+                Contact via WhatsApp for sizing, payment verification, or pickup.
               </p>
             </div>
 
@@ -307,9 +342,20 @@ export default function HomePage() {
               <a href="#showcase" className="py-1 hover:text-[#f94137]">
                 The Drop
               </a>
-              <a href="#order" className="py-1 hover:text-[#f94137]">
-                Order Form
-              </a>
+              <button
+                type="button"
+                onClick={() => jumpToOrder("order")}
+                className="py-1 text-left uppercase hover:text-[#f94137] md:text-right"
+              >
+                Order Now
+              </button>
+              <button
+                type="button"
+                onClick={() => jumpToOrder("track")}
+                className="py-1 text-left uppercase hover:text-[#f94137] md:text-right"
+              >
+                Track Order
+              </button>
               <button
                 type="button"
                 onClick={() => setSizeGuideOpen(true)}
@@ -330,8 +376,10 @@ export default function HomePage() {
               </p>
               <span className="hidden text-[#e8d9c8]/25 sm:inline">/</span>
               <p className="font-semibold text-[#e8d9c8]/85">
-                Hoodie Design &amp; Website by{" "}
+                Developed by{" "}
                 <span className="text-[#f94137]">Mefad Ratul (231246)</span>
+                <span className="mx-1.5 text-[#e8d9c8]/30">·</span>
+                <span>Hoodie Design &amp; Web</span>
                 <span className="mx-1.5 text-[#e8d9c8]/30">·</span>
                 <a
                   href="https://wa.me/8801609568507"
@@ -377,18 +425,21 @@ export default function HomePage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <a
-              href="#showcase"
-              className="inline-flex min-h-[42px] items-center rounded-xl border border-[#e8d9c8]/20 px-3 text-xs font-bold text-[#e8d9c8] touch-manipulation"
+            <button
+              type="button"
+              onClick={() => jumpToOrder("track")}
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#e8d9c8]/25 bg-white/[0.05] px-3 text-xs font-bold text-[#e8d9c8] touch-manipulation"
             >
-              Design
-            </a>
-            <a
-              href="#order"
+              <Search className="h-3.5 w-3.5 text-[#f94137]" />
+              Track
+            </button>
+            <button
+              type="button"
+              onClick={() => jumpToOrder("order")}
               className="inline-flex min-h-[42px] items-center rounded-xl bg-[#f94137] px-4 text-xs font-bold text-white touch-manipulation"
             >
               Order Now
-            </a>
+            </button>
           </div>
         </div>
       </div>

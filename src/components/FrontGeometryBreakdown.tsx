@@ -220,6 +220,8 @@ export function FrontGeometryBreakdown() {
           <img
             src={MEDIA_ASSETS.designFront}
             alt="MATHEMATICS built from triangles, rectangles, and semicircles"
+            loading="lazy"
+            decoding="async"
             className="block h-auto w-full"
           />
 

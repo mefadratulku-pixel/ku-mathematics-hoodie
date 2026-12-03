@@ -130,8 +130,8 @@ export function downloadPaymentSlip(order: OrderRecord) {
     ],
     [
       "PAYMENT MODE",
-      order.payment_type === "full" ? "Full Payment (100%)" : "Pre-Order Advance",
-      "BKASH SENDER NO",
+      order.payment_type === "full" ? "Full Payment (100%)" : "Pre-Order (BDT 100/pc)",
+      "SENDER NO (BKASH/ROCKET/NAGAD)",
       order.bkash_no,
     ],
     [
@@ -165,56 +165,68 @@ export function downloadPaymentSlip(order: OrderRecord) {
   });
 
   // Payment Breakdown Dark Ticket Box
+  const isFullyPaid = order.due_amount <= 0 && order.total_amount > 0;
+
   ctx.fillStyle = "#050609";
-  ctx.fillRect(72, 1110, W - 144, 220);
+  ctx.fillRect(72, 1086, W - 144, 266);
+
+  // Payment status strip at top of ticket box
+  ctx.fillStyle = isFullyPaid ? "#16a34a" : "#f94137";
+  ctx.fillRect(72, 1086, W - 144, 48);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `800 18px ${fontStack}`;
+  const paymentBannerText = isFullyPaid
+    ? "PAYMENT STATUS: FULLY PAID  ·  NO DUE REMAINING"
+    : `PAYMENT NOT FULLY PAID  ·  DUE REMAINING: BDT ${order.due_amount.toLocaleString()}`;
+  ctx.fillText(paymentBannerText, 110, 1117);
 
   ctx.fillStyle = "rgba(232, 217, 200, 0.65)";
   ctx.font = `700 18px ${fontStack}`;
-  ctx.fillText("TOTAL AMOUNT", 116, 1170);
-  ctx.fillText("PAID VIA BKASH", 480, 1170);
-  ctx.fillText("DUE ON DELIVERY", 840, 1170);
+  ctx.fillText("TOTAL AMOUNT", 110, 1184);
+  ctx.fillText("PAID AMOUNT", 476, 1184);
+  ctx.fillText("DUE ON DELIVERY", 834, 1184);
 
   ctx.fillStyle = "#ffffff";
   ctx.font = `800 44px ${fontStack}`;
-  ctx.fillText(formatSlipMoneyOrTBA(order.total_amount), 116, 1236);
+  ctx.fillText(formatSlipMoneyOrTBA(order.total_amount), 110, 1248);
 
-  ctx.fillStyle = "#f94137";
-  ctx.fillText(formatSlipMoneyOrTBA(order.paid_amount), 480, 1236);
+  ctx.fillStyle = isFullyPaid ? "#4ade80" : "#f94137";
+  ctx.fillText(formatSlipMoneyOrTBA(order.paid_amount), 476, 1248);
 
-  ctx.fillStyle = "#e8d9c8";
+  ctx.fillStyle = isFullyPaid ? "#4ade80" : "#f94137";
   ctx.fillText(
-    order.payment_type === "full" && order.total_amount > 0
-      ? "BDT 0"
-      : formatSlipMoneyOrTBA(order.due_amount),
-    840,
-    1236
+    isFullyPaid ? "BDT 0" : formatSlipMoneyOrTBA(order.due_amount),
+    834,
+    1248
   );
 
-  ctx.fillStyle = "rgba(232, 217, 200, 0.55)";
-  ctx.font = `500 17px ${fontStack}`;
+  ctx.fillStyle = isFullyPaid ? "rgba(232, 217, 200, 0.7)" : "#fca5a5";
+  ctx.font = `600 17px ${fontStack}`;
   ctx.fillText(
-    "Track live order verification anytime using your Student ID at the KU Mathematics Hoodie portal.",
-    116,
-    1296
+    isFullyPaid
+      ? "Paid in full. Track live status anytime using your Student ID at the KU Mathematics Hoodie portal."
+      : `Partial payment received. Remaining BDT ${order.due_amount.toLocaleString()} must be paid before or upon hoodie collection.`,
+    110,
+    1316
   );
 
   // Footer Contacts
   ctx.fillStyle = "#616161";
-  ctx.font = `700 17px ${fontStack}`;
-  ctx.fillText("COORDINATORS (WHATSAPP QUERIES):", 72, 1410);
+  ctx.font = `700 16px ${fontStack}`;
+  ctx.fillText("COORDINATORS (CONTACT / WHATSAPP):", 72, 1412);
 
   ctx.fillStyle = "#050609";
-  ctx.font = `700 22px ${fontStack}`;
+  ctx.font = `800 22px ${fontStack}`;
   ctx.fillText(
-    "Noman (Math '23): +880 1992-855572    |    Leon (Math '23): +880 1790-761454",
+    "Noman (Math '23): 01992-855572    |    Leon (Math '23): 01790-761454",
     72,
     1452
   );
 
-  ctx.fillStyle = "#616161";
-  ctx.font = `600 16px ${fontStack}`;
+  ctx.fillStyle = "#4b5563";
+  ctx.font = `700 16px ${fontStack}`;
   ctx.fillText(
-    "Hoodie Design & Website by Mefad Ratul (231246)  ·  01609568507",
+    "Developed by Mefad Ratul (231246)  ·  Hoodie Design & Web  ·  01609568507",
     72,
     1498
   );
