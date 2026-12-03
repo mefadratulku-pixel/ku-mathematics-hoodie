@@ -17,6 +17,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 });
 
 export const MEDIA_ASSETS = {
+  ogImage: `${supabaseUrl}/storage/v1/object/public/media/og-image.jpg`,
   heroVideo: `${supabaseUrl}/storage/v1/object/public/media/hero-v3.mp4`,
   heroPoster: `${supabaseUrl}/storage/v1/object/public/media/hero-poster.jpg`,
   hoodieFront: `${supabaseUrl}/storage/v1/object/public/media/hoodie-front.webp`,

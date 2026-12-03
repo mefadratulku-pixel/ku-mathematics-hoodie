@@ -9,10 +9,43 @@ const plusJakarta = Plus_Jakarta_Sans({
   display: "swap",
 });
 
+import { MEDIA_ASSETS } from "@/lib/supabase";
+
+const SITE_URL = "https://hoodie.mefadratul.me";
+const SITE_TITLE =
+  "MATHEMATICS | Khulna University Mathematics Discipline Hoodie";
+const SITE_DESCRIPTION =
+  "Official Khulna University Mathematics Discipline Hoodie. Pullover ৳699, Full Zipper ৳749, Pre-Order ৳100 via bKash, Rocket, or Nagad. Order now and track your order anytime.";
+
 export const metadata: Metadata = {
-  title: "MATHEMATICS | Khulna University Mathematics Discipline Hoodie",
-  description:
-    "380 GSM heavyweight fleece hoodie. Geometric chest typography and 1999 Khulna University Mathematics Discipline stamp.",
+  metadataBase: new URL(SITE_URL),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  alternates: {
+    canonical: SITE_URL,
+  },
+  openGraph: {
+    type: "website",
+    url: SITE_URL,
+    siteName: "KU Mathematics Hoodie",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [
+      {
+        url: MEDIA_ASSETS.ogImage,
+        width: 1200,
+        height: 630,
+        alt: "Khulna University Mathematics Discipline Hoodie: Pullover Front, Full Metal Zipper, and 1999 Back Stamp",
+        type: "image/jpeg",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [MEDIA_ASSETS.ogImage],
+  },
 };
 
 export default function RootLayout({

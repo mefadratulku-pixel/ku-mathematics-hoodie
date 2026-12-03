@@ -123,8 +123,8 @@ export function downloadPaymentSlip(order: OrderRecord) {
       order.zipper_option === "mixed"
         ? "Mixed (Zipper & Pullover)"
         : order.zipper_option === "with_zipper"
-        ? "With Zipper (380 GSM)"
-        : "Without Zipper (380 GSM)",
+        ? "With Zipper"
+        : "Without Zipper",
       `ITEMS (${order.quantity} ${order.quantity === 1 ? "PC" : "PCS"})`,
       order.size.length > 34 ? order.size.slice(0, 34) + "..." : order.size,
     ],
