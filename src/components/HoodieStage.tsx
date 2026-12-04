@@ -2,8 +2,13 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowDownRight, ZoomIn } from "lucide-react";
-import { PRICING } from "@/lib/pricing";
-import { ItemZipper, MEDIA_ASSETS } from "@/lib/supabase";
+import {
+  HOODIE_EDITIONS,
+  HoodieEdition,
+  PRICING,
+  getEditionPrice,
+} from "@/lib/pricing";
+import { MEDIA_ASSETS } from "@/lib/supabase";
 import { ConceptEvolution } from "@/components/ConceptEvolution";
 import { FrontGeometryBreakdown } from "@/components/FrontGeometryBreakdown";
 import { SlotButton } from "@/components/SlotButton";
@@ -21,28 +26,70 @@ interface GarmentItem {
   origin: string;
   restTilt: string;
   offsetClass: string;
+  isStudioCard?: boolean;
 }
 
-function getGarmentViews(variant: ItemZipper): GarmentItem[] {
-  const isZipper = variant === "with_zipper";
+const EDITION_THUMBS: Record<HoodieEdition, string> = {
+  red_without_zipper: MEDIA_ASSETS.variantRedPullover,
+  red_with_zipper: MEDIA_ASSETS.variantRedZipper,
+  purple_leon: MEDIA_ASSETS.variantPurpleLeon,
+};
+
+function getGarmentViews(variant: HoodieEdition): GarmentItem[] {
+  if (variant === "purple_leon") {
+    return [
+      {
+        side: "front",
+        figLabel: "Fig. 01 / Front (Purple Leon)",
+        title: "MATHEMATICS",
+        subtitle: `Purple Leon Version · ৳${PRICING.purpleLeon}`,
+        macroTag: "MAIN DESIGN // PURPLE INTEGRAL PILL",
+        image: MEDIA_ASSETS.purpleFront,
+        plate: MEDIA_ASSETS.purpleDesignFront,
+        alt: "Purple Leon Version Mathematics Hoodie Front",
+        plateAlt: "Purple Leon Mathematics We Are Always Together Badge",
+        origin: "50.5% 47.0%",
+        restTilt: "lg:-rotate-4",
+        offsetClass: "",
+        isStudioCard: true,
+      },
+      {
+        side: "back",
+        figLabel: "Fig. 02 / Back (Purple Leon)",
+        title: "KHULNA UNIVERSITY",
+        subtitle: "Arched Cream Print",
+        macroTag: "BACK PRINT // KHULNA UNIVERSITY",
+        image: MEDIA_ASSETS.purpleBack,
+        plate: MEDIA_ASSETS.purpleDesignBack,
+        alt: "Purple Leon Version Khulna University Hoodie Back",
+        plateAlt: "Khulna University Arched Back Typography",
+        origin: "50.0% 42.0%",
+        restTilt: "lg:rotate-4",
+        offsetClass: "lg:translate-y-8",
+        isStudioCard: true,
+      },
+    ];
+  }
+
+  const isZipper = variant === "red_with_zipper";
   return [
     {
       side: "front",
       figLabel: isZipper
-        ? "Fig. 01 / Front (With Zipper)"
-        : "Fig. 01 / Front (No Zipper)",
+        ? "Fig. 01 / Front (Red With Zipper)"
+        : "Fig. 01 / Front (Red No Zipper)",
       title: "MATHEMATICS",
       subtitle: isZipper
-        ? "Full Metal Zipper · ৳749"
-        : "Pullover Cut · ৳699",
+        ? `Full Metal Zipper · ৳${PRICING.withZipper}`
+        : `Pullover Cut · ৳${PRICING.withoutZipper}`,
       macroTag: "MAIN DESIGN // CHEST GEOMETRY",
       image: isZipper
         ? MEDIA_ASSETS.hoodieFrontZipper
         : MEDIA_ASSETS.hoodieFront,
       plate: MEDIA_ASSETS.designFront,
       alt: isZipper
-        ? "Mathematics Hoodie Front Elevation With Zipper"
-        : "Mathematics Hoodie Front Elevation",
+        ? "Red Mathematics Hoodie Front Elevation With Zipper"
+        : "Red Mathematics Hoodie Front Elevation",
       plateAlt: "MATHEMATICS Front Main Design Artwork",
       origin: isZipper ? "50.5% 44.5%" : "50.6% 43.0%",
       restTilt: "lg:-rotate-4",
@@ -50,13 +97,13 @@ function getGarmentViews(variant: ItemZipper): GarmentItem[] {
     },
     {
       side: "back",
-      figLabel: "Fig. 02 / Back Stamp (Same on Both)",
+      figLabel: "Fig. 02 / Back Stamp (Red Edition)",
       title: "FIND YOUR ROOTS",
       subtitle: "Perforated Crimson Stamp",
       macroTag: "MAIN DESIGN // KU 1999 STAMP",
       image: MEDIA_ASSETS.hoodieBack,
       plate: MEDIA_ASSETS.designBack,
-      alt: "Mathematics Hoodie Back Elevation",
+      alt: "Red Mathematics Hoodie Back Elevation",
       plateAlt: "FIND YOUR ROOTS 1999 Khulna University Main Design Artwork",
       origin: "52.4% 46.0%",
       restTilt: "lg:rotate-4",
@@ -154,7 +201,11 @@ function GarmentViewport({
           alt={item.alt}
           loading="lazy"
           decoding="async"
-          className={`h-full w-full object-contain drop-shadow-[0_24px_30px_rgba(5,6,9,0.26)] select-none will-change-transform ${
+          className={`h-full w-full select-none will-change-transform ${
+            item.isStudioCard
+              ? "rounded-2xl object-cover shadow-[0_24px_38px_rgba(5,6,9,0.28)]"
+              : "object-contain drop-shadow-[0_24px_30px_rgba(5,6,9,0.26)]"
+          } ${
             continuous
               ? ""
               : "transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
@@ -277,18 +328,17 @@ function MobileScrollGarment({ item }: { item: GarmentItem }) {
 }
 
 interface HoodieStageProps {
-  onOrderNow?: () => void;
+  onOrderNow?: (edition?: HoodieEdition) => void;
   onTrackOrder?: () => void;
 }
 
 export function HoodieStage({ onOrderNow, onTrackOrder }: HoodieStageProps) {
-  const [variant, setVariant] = useState<ItemZipper>("without_zipper");
+  const [variant, setVariant] = useState<HoodieEdition>("red_without_zipper");
   const [focused, setFocused] = useState<"front" | "back" | null>(null);
   const [pan, setPan] = useState({ x: 0, y: 0 });
 
   const views = getGarmentViews(variant);
-  const activePrice =
-    variant === "with_zipper" ? PRICING.withZipper : PRICING.withoutZipper;
+  const activePrice = getEditionPrice(variant);
 
   const handleGarmentMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -338,10 +388,10 @@ export function HoodieStage({ onOrderNow, onTrackOrder }: HoodieStageProps) {
               <span className="h-2 w-2 rounded-full bg-[#f94137]" />
               <span className="text-[11px] font-bold tracking-[0.1em] text-[#f94137] uppercase sm:text-xs">
                 <span className="lg:hidden">
-                  2 Variants · Scroll to Zoom Into Design
+                  3 Editions · Scroll to Zoom Into Design
                 </span>
                 <span className="hidden lg:inline">
-                  2 Variants · Hover Hoodie for Main Design
+                  3 Editions · Hover Hoodie for Main Design
                 </span>
               </span>
             </div>
@@ -351,31 +401,42 @@ export function HoodieStage({ onOrderNow, onTrackOrder }: HoodieStageProps) {
             </h2>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:justify-end">
-            {/* Clean Zipper Variant Preview Switcher */}
-            <div className="grid grid-cols-2 rounded-2xl border border-[#050609]/15 bg-[#eae6dc] p-1">
-              <button
-                type="button"
-                onClick={() => setVariant("without_zipper")}
-                className={`min-h-[44px] rounded-xl px-3.5 text-xs font-bold touch-manipulation transition-all ${
-                  variant === "without_zipper"
-                    ? "bg-[#050609] text-[#e8d9c8] shadow-xs"
-                    : "text-[#050609]/70 hover:text-[#050609]"
-                }`}
-              >
-                No Zipper · ৳{PRICING.withoutZipper}
-              </button>
-              <button
-                type="button"
-                onClick={() => setVariant("with_zipper")}
-                className={`min-h-[44px] rounded-xl px-3.5 text-xs font-bold touch-manipulation transition-all ${
-                  variant === "with_zipper"
-                    ? "bg-[#050609] text-[#e8d9c8] shadow-xs"
-                    : "text-[#050609]/70 hover:text-[#050609]"
-                }`}
-              >
-                With Zipper · ৳{PRICING.withZipper}
-              </button>
+          <div className="flex flex-col gap-3 sm:items-end">
+            {/* 3-Edition Visual Preview Switcher */}
+            <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#050609]/15 bg-[#eae6dc] p-1">
+              {HOODIE_EDITIONS.map((ed) => {
+                const active = variant === ed.id;
+                return (
+                  <button
+                    key={ed.id}
+                    type="button"
+                    onClick={() => setVariant(ed.id)}
+                    className={`flex min-h-[48px] items-center gap-2 rounded-xl px-2.5 py-1.5 text-left touch-manipulation transition-all sm:px-3 ${
+                      active
+                        ? "bg-[#050609] text-[#e8d9c8] shadow-xs"
+                        : "text-[#050609]/75 hover:text-[#050609]"
+                    }`}
+                  >
+                    <img
+                      src={EDITION_THUMBS[ed.id]}
+                      alt=""
+                      className="hidden h-8 w-8 shrink-0 rounded-lg object-cover sm:block"
+                    />
+                    <div className="min-w-0 leading-tight">
+                      <span className="block truncate text-[11px] font-extrabold sm:text-xs">
+                        {ed.shortLabel}
+                      </span>
+                      <span
+                        className={`block text-[10px] font-bold ${
+                          active ? "text-[#f94137]" : "text-[#050609]/55"
+                        }`}
+                      >
+                        ৳{ed.price}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
 
             <div className="flex items-center justify-between gap-4 sm:justify-end">
@@ -389,7 +450,7 @@ export function HoodieStage({ onOrderNow, onTrackOrder }: HoodieStageProps) {
               </div>
               <SlotButton
                 href={onOrderNow ? undefined : "#order"}
-                onClick={onOrderNow}
+                onClick={onOrderNow ? () => onOrderNow(variant) : undefined}
                 label="Order Now"
                 variant="dark"
                 className="min-h-[46px]"
@@ -477,7 +538,7 @@ export function HoodieStage({ onOrderNow, onTrackOrder }: HoodieStageProps) {
             )}
             <button
               type="button"
-              onClick={onOrderNow}
+              onClick={onOrderNow ? () => onOrderNow(variant) : undefined}
               className="group inline-flex min-h-[44px] items-center gap-2 text-sm font-extrabold tracking-[-0.03em] text-[#f94137] uppercase touch-manipulation"
             >
               Order Now

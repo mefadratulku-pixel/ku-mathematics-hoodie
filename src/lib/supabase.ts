@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
-import type { DeliveryMethod } from "@/lib/pricing";
+import type { DeliveryMethod, HoodieEdition } from "@/lib/pricing";
 
-export type { DeliveryMethod };
+export type { DeliveryMethod, HoodieEdition };
 
 const supabaseUrl =
   process.env.NEXT_PUBLIC_SUPABASE_URL ??
@@ -28,13 +28,20 @@ export const MEDIA_ASSETS = {
   hoodieBack: `${supabaseUrl}/storage/v1/object/public/media/hoodie-back.webp`,
   designFront: `${supabaseUrl}/storage/v1/object/public/media/design-front.webp`,
   designBack: `${supabaseUrl}/storage/v1/object/public/media/design-back.webp`,
+  purpleFront: `${supabaseUrl}/storage/v1/object/public/media/purple-front.webp`,
+  purpleBack: `${supabaseUrl}/storage/v1/object/public/media/purple-back.webp`,
+  purpleDesignFront: `${supabaseUrl}/storage/v1/object/public/media/purple-design-front.webp`,
+  purpleDesignBack: `${supabaseUrl}/storage/v1/object/public/media/purple-design-back.webp`,
+  variantRedPullover: `${supabaseUrl}/storage/v1/object/public/media/variant-red-pullover.webp`,
+  variantRedZipper: `${supabaseUrl}/storage/v1/object/public/media/variant-red-zipper.webp`,
+  variantPurpleLeon: `${supabaseUrl}/storage/v1/object/public/media/variant-purple-leon.webp`,
   stage1: `${supabaseUrl}/storage/v1/object/public/media/stage-1.webp`,
   stage2: `${supabaseUrl}/storage/v1/object/public/media/stage-2.webp`,
   stage3: `${supabaseUrl}/storage/v1/object/public/media/stage-3.webp`,
 } as const;
 
 export type HoodieSize = "XS" | "S" | "M" | "L" | "XL" | "XXL" | "XXXL";
-export type ItemZipper = "without_zipper" | "with_zipper";
+export type ItemZipper = "without_zipper" | "with_zipper" | "purple_leon";
 export type ZipperOption = ItemZipper | "mixed";
 export type PaymentType = "full" | "preorder";
 export type OrderStatus =
@@ -45,8 +52,9 @@ export type OrderStatus =
   | "delivered";
 
 export type HoodieOrderItem = {
+  edition: HoodieEdition;
   size: HoodieSize;
-  zipper: ItemZipper;
+  quantity: number;
   price: number;
 };
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -13,12 +13,15 @@ import {
   Search,
   Trash2,
   Truck,
+  ZoomIn,
 } from "lucide-react";
 import {
   DeliveryMethod,
+  HoodieEdition,
   HoodieOrderItem,
   HoodieSize,
   ItemZipper,
+  MEDIA_ASSETS,
   OrderRecord,
   OrderStatus,
   PaymentType,
@@ -28,11 +31,14 @@ import {
 } from "@/lib/supabase";
 import {
   DELIVERY_OPTIONS,
+  HOODIE_EDITIONS,
   OUTSIDE_KHULNA_DISTRICTS,
   PRICING,
   formatMoneyOrTBA,
   getDeliveryFee,
   getDeliveryLabel,
+  getEditionLabel,
+  getEditionPrice,
 } from "@/lib/pricing";
 import { downloadPaymentSlip } from "@/lib/paymentSlip";
 import {
@@ -42,7 +48,28 @@ import {
 import { SlotButton } from "@/components/SlotButton";
 
 const PAYMENT_RECEIVER = PRICING.paymentReceiver;
-const SIZE_LIST: HoodieSize[] = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
+const SIZE_OPTIONS: { size: HoodieSize; label: string }[] = [
+  { size: "XS", label: 'XS  (Chest 32" · Length 24.5")' },
+  { size: "S", label: 'S   (Chest 36" · Length 26")' },
+  { size: "M", label: 'M   (Chest 38" · Length 27")' },
+  { size: "L", label: 'L   (Chest 40" · Length 28")' },
+  { size: "XL", label: 'XL  (Chest 42" · Length 29")' },
+  { size: "XXL", label: 'XXL (Chest 44" · Length 30")' },
+  { size: "XXXL", label: 'XXXL (Chest 46" · Length 31")' },
+];
+const QTY_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+
+const EDITION_IMAGES: Record<HoodieEdition, string> = {
+  red_without_zipper: MEDIA_ASSETS.variantRedPullover,
+  red_with_zipper: MEDIA_ASSETS.variantRedZipper,
+  purple_leon: MEDIA_ASSETS.variantPurpleLeon,
+};
+
+function editionToDbOption(edition: HoodieEdition): ItemZipper {
+  if (edition === "red_with_zipper") return "with_zipper";
+  if (edition === "purple_leon") return "purple_leon";
+  return "without_zipper";
+}
 
 const STATUS_META: Record<
   OrderStatus,
@@ -86,19 +113,29 @@ interface OrderConfiguratorProps {
   onOpenSizeGuide: () => void;
   mode: "order" | "track";
   onModeChange: (mode: "order" | "track") => void;
+  showcaseSelection?: { edition: HoodieEdition; seq: number } | null;
 }
 
 export function OrderConfigurator({
   onOpenSizeGuide,
   mode,
   onModeChange,
+  showcaseSelection,
 }: OrderConfiguratorProps) {
   const setMode = onModeChange;
 
-  // Simple per-hoodie list: each hoodie has its own independent Size + Zipper choice
+  // Per-item list: each item picks Edition (with visual card), Size dropdown, and Quantity dropdown
   const [items, setItems] = useState<HoodieOrderItem[]>([
-    { size: "L", zipper: "without_zipper", price: PRICING.withoutZipper },
+    {
+      edition: "red_without_zipper",
+      size: "L",
+      quantity: 1,
+      price: PRICING.withoutZipper,
+    },
   ]);
+  const [enlargedPreviewIdx, setEnlargedPreviewIdx] = useState<number | null>(
+    null
+  );
   const [deliveryMethod, setDeliveryMethod] =
     useState<DeliveryMethod>("campus_pickup");
   const [khulnaArea, setKhulnaArea] = useState("");
@@ -134,28 +171,45 @@ export function OrderConfigurator({
     Record<string, OrderRecord>
   >({});
 
+  useEffect(() => {
+    if (!showcaseSelection || confirmedOrder) return;
+    const price = getEditionPrice(showcaseSelection.edition);
+    setItems((prev) =>
+      prev.length === 1
+        ? [{ ...prev[0], edition: showcaseSelection.edition, price }]
+        : prev
+    );
+  }, [showcaseSelection, confirmedOrder]);
+
   const isSteadfast = deliveryMethod !== "campus_pickup";
   const deliveryFee = getDeliveryFee(deliveryMethod);
-  const totalQty = items.length;
-  const hoodiesSubtotal = items.reduce((sum, it) => sum + it.price, 0);
+  const totalQty = items.reduce((sum, it) => sum + it.quantity, 0);
+  const hoodiesSubtotal = items.reduce(
+    (sum, it) => sum + it.price * it.quantity,
+    0
+  );
   const totalAmount = hoodiesSubtotal + deliveryFee;
   const paidAmount =
     paymentType === "full" ? totalAmount : totalQty * PRICING.preorderAdvance;
   const dueAmount = Math.max(0, totalAmount - paidAmount);
 
-  const uniqueZippers = new Set(items.map((it) => it.zipper));
+  const uniqueEditions = new Set(items.map((it) => it.edition));
   const combinedZipperOption: ZipperOption =
-    uniqueZippers.size > 1
+    uniqueEditions.size > 1
       ? "mixed"
-      : items[0]?.zipper ?? "without_zipper";
+      : editionToDbOption(items[0]?.edition ?? "red_without_zipper");
 
-  // Compact human-readable breakdown (e.g. "L (No Zipper), XL (Zipper)")
+  // Compact human-readable breakdown (e.g. "2x L (Red Without Zipper), 1x XL (Purple Leon Version)")
   const sizeSummary = items
-    .map(
-      (it) =>
-        `${it.size} (${it.zipper === "with_zipper" ? "Zipper" : "No Zipper"})`
-    )
+    .map((it) => `${it.quantity}x ${it.size} (${getEditionLabel(it.edition)})`)
     .join(", ");
+
+  const updateItemEdition = (index: number, edition: HoodieEdition) => {
+    const price = getEditionPrice(edition);
+    setItems((prev) =>
+      prev.map((it, idx) => (idx === index ? { ...it, edition, price } : it))
+    );
+  };
 
   const updateItemSize = (index: number, size: HoodieSize) => {
     setItems((prev) =>
@@ -163,25 +217,29 @@ export function OrderConfigurator({
     );
   };
 
-  const updateItemZipper = (index: number, zipper: ItemZipper) => {
-    const price =
-      zipper === "with_zipper" ? PRICING.withZipper : PRICING.withoutZipper;
+  const updateItemQuantity = (index: number, quantity: number) => {
     setItems((prev) =>
-      prev.map((it, idx) => (idx === index ? { ...it, zipper, price } : it))
+      prev.map((it, idx) => (idx === index ? { ...it, quantity } : it))
     );
   };
 
   const addHoodie = () => {
-    if (items.length >= 15) return;
+    if (items.length >= 10 || totalQty >= 30) return;
     setItems((prev) => [
       ...prev,
-      { size: "L", zipper: "without_zipper", price: PRICING.withoutZipper },
+      {
+        edition: "red_without_zipper",
+        size: "L",
+        quantity: 1,
+        price: PRICING.withoutZipper,
+      },
     ]);
   };
 
   const removeHoodie = (index: number) => {
     if (items.length <= 1) return;
     setItems((prev) => prev.filter((_, idx) => idx !== index));
+    if (enlargedPreviewIdx === index) setEnlargedPreviewIdx(null);
   };
 
   const copyText = async (
@@ -228,6 +286,11 @@ export function OrderConfigurator({
           ? "Please enter your Khulna area and full delivery address for Steadfast Courier."
           : "Please select your District and enter your full delivery address for Steadfast Courier."
       );
+      return;
+    }
+
+    if (totalQty > 30) {
+      setErrorMsg("Maximum 30 hoodies allowed per single order. Please split larger bulk orders.");
       return;
     }
 
@@ -748,75 +811,185 @@ export function OrderConfigurator({
               </button>
             </div>
 
-            <div className="space-y-3">
-              {items.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-2xl border border-[#e8d9c8]/12 bg-[#050609] p-3.5 sm:p-4"
-                >
-                  <div className="mb-3 flex items-center justify-between">
-                    <span className="text-xs font-bold text-white">
-                      Hoodie #{idx + 1} ·{" "}
-                      <span className="text-[#f94137]">৳{item.price}</span>
-                    </span>
-                    {items.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeHoodie(idx)}
-                        aria-label={`Remove Hoodie ${idx + 1}`}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#e8d9c8]/55 touch-manipulation hover:text-[#f94137]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Remove
-                      </button>
+            <div className="space-y-4">
+              {items.map((item, idx) => {
+                const isPreviewOpen = enlargedPreviewIdx === idx;
+                const lineSubtotal = item.price * item.quantity;
+                const activeEditionMeta =
+                  HOODIE_EDITIONS.find((ed) => ed.id === item.edition) ??
+                  HOODIE_EDITIONS[0];
+
+                return (
+                  <div
+                    key={idx}
+                    className="rounded-2xl border border-[#e8d9c8]/12 bg-[#050609] p-3.5 sm:p-5"
+                  >
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-white">
+                          Selection #{idx + 1} ·{" "}
+                          <span className="text-[#f94137]">
+                            ৳{lineSubtotal.toLocaleString()}
+                          </span>
+                        </span>
+                        <span className="text-[11px] font-medium text-[#e8d9c8]/55">
+                          ({item.quantity} &times; ৳{item.price})
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEnlargedPreviewIdx(isPreviewOpen ? null : idx)
+                          }
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#e8d9c8]/75 touch-manipulation hover:text-[#f94137]"
+                        >
+                          <ZoomIn className="h-3.5 w-3.5 text-[#f94137]" />
+                          {isPreviewOpen ? "Hide Large View" : "View Bigger"}
+                        </button>
+
+                        {items.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeHoodie(idx)}
+                            aria-label={`Remove Selection ${idx + 1}`}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#e8d9c8]/55 touch-manipulation hover:text-[#f94137]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* 3 Visual Edition Cards with Photos */}
+                    <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                      {HOODIE_EDITIONS.map((ed) => {
+                        const selected = item.edition === ed.id;
+                        return (
+                          <button
+                            key={ed.id}
+                            type="button"
+                            onClick={() => updateItemEdition(idx, ed.id)}
+                            className={`group relative flex flex-col overflow-hidden rounded-xl border text-left touch-manipulation transition-all ${
+                              selected
+                                ? "border-[#f94137] bg-[#f94137]/12 ring-1 ring-[#f94137]"
+                                : "border-[#e8d9c8]/15 bg-[#0b0d13] hover:border-[#e8d9c8]/40"
+                            }`}
+                          >
+                            <div className="relative aspect-square w-full overflow-hidden bg-[#11131a]">
+                              <img
+                                src={EDITION_IMAGES[ed.id]}
+                                alt={ed.label}
+                                loading="lazy"
+                                decoding="async"
+                                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                              />
+                              {selected && (
+                                <span className="absolute top-1.5 right-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#f94137] text-white shadow">
+                                  <Check className="h-3 w-3" />
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex flex-1 flex-col justify-between p-2 sm:p-2.5">
+                              <span className="text-[11px] leading-tight font-extrabold text-white sm:text-xs">
+                                <span className="sm:hidden">{ed.shortLabel}</span>
+                                <span className="hidden sm:inline">{ed.label}</span>
+                              </span>
+                              <div className="mt-1 flex items-center justify-between gap-1">
+                                <span className="hidden text-[10px] font-semibold text-[#e8d9c8]/55 sm:inline">
+                                  {ed.cutLabel}
+                                </span>
+                                <span
+                                  className={`text-xs font-extrabold ${
+                                    selected
+                                      ? "text-[#f94137]"
+                                      : "text-[#e8d9c8]"
+                                  }`}
+                                >
+                                  ৳{ed.price}
+                                </span>
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Optional Expanded Poster Preview */}
+                    {isPreviewOpen && (
+                      <div className="mt-3 overflow-hidden rounded-xl border border-[#e8d9c8]/15 bg-[#0b0d13] p-3">
+                        <div className="mb-2 flex items-center justify-between text-xs">
+                          <span className="font-bold text-white">
+                            {activeEditionMeta.label} · ৳
+                            {activeEditionMeta.price}
+                          </span>
+                          <span className="text-[11px] text-[#e8d9c8]/65">
+                            {activeEditionMeta.subtitle}
+                          </span>
+                        </div>
+                        <img
+                          src={EDITION_IMAGES[item.edition]}
+                          alt={activeEditionMeta.label}
+                          className="mx-auto max-h-[340px] w-auto rounded-lg object-contain"
+                        />
+                      </div>
                     )}
-                  </div>
 
-                  {/* Size row */}
-                  <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
-                    {SIZE_LIST.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => updateItemSize(idx, s)}
-                        className={`min-h-[42px] rounded-xl border text-xs font-extrabold touch-manipulation transition-all sm:text-sm ${
-                          item.size === s
-                            ? "border-[#f94137] bg-[#f94137] text-white"
-                            : "border-[#e8d9c8]/15 bg-[#0b0d13] text-[#e8d9c8]/75 hover:border-[#e8d9c8]/40"
-                        }`}
-                      >
-                        {s}
-                      </button>
-                    ))}
-                  </div>
+                    {/* Easy Size & Quantity Dropdowns */}
+                    <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor={`hoodie_size_${idx}`}
+                          className="mb-1.5 block text-[11px] font-bold tracking-[0.04em] text-[#e8d9c8]/75 uppercase"
+                        >
+                          Size
+                        </label>
+                        <select
+                          id={`hoodie_size_${idx}`}
+                          value={item.size}
+                          onChange={(e) =>
+                            updateItemSize(idx, e.target.value as HoodieSize)
+                          }
+                          className="min-h-[46px] w-full rounded-xl border border-[#e8d9c8]/15 bg-[#0b0d13] px-3.5 text-sm font-bold text-white outline-none [color-scheme:dark] focus:border-[#f94137]"
+                        >
+                          {SIZE_OPTIONS.map((opt) => (
+                            <option key={opt.size} value={opt.size}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
 
-                  {/* Zipper toggle for THIS hoodie */}
-                  <div className="mt-2.5 grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => updateItemZipper(idx, "without_zipper")}
-                      className={`min-h-[42px] rounded-xl border px-3 text-xs font-bold touch-manipulation transition-all ${
-                        item.zipper === "without_zipper"
-                          ? "border-[#f94137] bg-[#f94137]/15 text-white"
-                          : "border-[#e8d9c8]/12 bg-[#0b0d13] text-[#e8d9c8]/65 hover:border-[#e8d9c8]/35"
-                      }`}
-                    >
-                      Without Zipper · ৳{PRICING.withoutZipper}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => updateItemZipper(idx, "with_zipper")}
-                      className={`min-h-[42px] rounded-xl border px-3 text-xs font-bold touch-manipulation transition-all ${
-                        item.zipper === "with_zipper"
-                          ? "border-[#f94137] bg-[#f94137]/15 text-white"
-                          : "border-[#e8d9c8]/12 bg-[#0b0d13] text-[#e8d9c8]/65 hover:border-[#e8d9c8]/35"
-                      }`}
-                    >
-                      With Zipper · ৳{PRICING.withZipper}
-                    </button>
+                      <div>
+                        <label
+                          htmlFor={`hoodie_qty_${idx}`}
+                          className="mb-1.5 block text-[11px] font-bold tracking-[0.04em] text-[#e8d9c8]/75 uppercase"
+                        >
+                          Quantity
+                        </label>
+                        <select
+                          id={`hoodie_qty_${idx}`}
+                          value={item.quantity}
+                          onChange={(e) =>
+                            updateItemQuantity(idx, Number(e.target.value))
+                          }
+                          className="min-h-[46px] w-full rounded-xl border border-[#e8d9c8]/15 bg-[#0b0d13] px-3.5 text-sm font-bold text-white outline-none [color-scheme:dark] focus:border-[#f94137]"
+                        >
+                          {QTY_OPTIONS.map((q) => (
+                            <option key={q} value={q}>
+                              {q} {q === 1 ? "Hoodie" : "Hoodies"} (৳
+                              {(q * item.price).toLocaleString()})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -826,7 +999,7 @@ export function OrderConfigurator({
                 className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-dashed border-[#e8d9c8]/30 px-4 text-xs font-bold text-[#e8d9c8] touch-manipulation transition-colors hover:border-[#f94137] hover:text-[#f94137]"
               >
                 <Plus className="h-4 w-4" />
-                Add Another Hoodie
+                Add Another Style / Size
               </button>
 
               <p className="text-xs font-bold text-[#e8d9c8]">

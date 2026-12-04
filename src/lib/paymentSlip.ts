@@ -148,10 +148,12 @@ export function downloadPaymentSlip(order: OrderRecord) {
     [
       "HOODIE STYLE",
       order.zipper_option === "mixed"
-        ? "Mixed (Zipper & Pullover)"
+        ? "Mixed Editions"
+        : order.zipper_option === "purple_leon"
+        ? "Purple Leon Version"
         : order.zipper_option === "with_zipper"
-        ? "With Zipper"
-        : "Without Zipper",
+        ? "Red With Zipper"
+        : "Red Without Zipper",
       `ITEMS (${order.quantity} ${order.quantity === 1 ? "PC" : "PCS"})`,
       order.size,
     ],
@@ -187,6 +189,11 @@ export function downloadPaymentSlip(order: OrderRecord) {
     ctx.fillStyle = "#050609";
     ctx.font = `700 23px ${fontStack}`;
     ctx.fillText(fitSlipText(ctx, v1, 535), 72, y + 34);
+
+    // Shrink slightly when multiple items make the right column wider
+    if (ctx.measureText(v2).width > 488) {
+      ctx.font = `700 18px ${fontStack}`;
+    }
     ctx.fillText(fitSlipText(ctx, v2, 488), 640, y + 34);
 
     ctx.strokeStyle = "rgba(5, 6, 9, 0.12)";

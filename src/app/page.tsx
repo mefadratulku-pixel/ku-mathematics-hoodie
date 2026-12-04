@@ -9,12 +9,16 @@ import { OrderConfigurator } from "@/components/OrderConfigurator";
 import { SizeGuideModal } from "@/components/SizeGuideModal";
 import { SlotButton, SlotLink } from "@/components/SlotButton";
 import { SmoothScroll } from "@/components/SmoothScroll";
-import { PRICING } from "@/lib/pricing";
+import { HoodieEdition, PRICING } from "@/lib/pricing";
 import { MEDIA_ASSETS } from "@/lib/supabase";
 
 export default function HomePage() {
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   const [orderMode, setOrderMode] = useState<"order" | "track">("order");
+  const [showcaseSelection, setShowcaseSelection] = useState<{
+    edition: HoodieEdition;
+    seq: number;
+  } | null>(null);
   const [footerHighlight, setFooterHighlight] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [inOrderSection, setInOrderSection] = useState(false);
@@ -220,7 +224,15 @@ export default function HomePage() {
 
         {/* 2. Order Now Showcase: Touch-Swipe & 3.0x Macro Zoom */}
         <HoodieStage
-          onOrderNow={() => jumpToOrder("order")}
+          onOrderNow={(edition) => {
+            if (edition) {
+              setShowcaseSelection((prev) => ({
+                edition,
+                seq: (prev?.seq ?? 0) + 1,
+              }));
+            }
+            jumpToOrder("order");
+          }}
           onTrackOrder={() => jumpToOrder("track")}
         />
 
@@ -253,6 +265,7 @@ export default function HomePage() {
                 mode={orderMode}
                 onModeChange={setOrderMode}
                 onOpenSizeGuide={() => setSizeGuideOpen(true)}
+                showcaseSelection={showcaseSelection}
               />
             </Reveal>
           </div>

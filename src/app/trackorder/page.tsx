@@ -588,6 +588,19 @@ export default function TrackOrderAdminPage() {
                             Fully Paid
                           </span>
                         )}
+                        {order.zipper_option === "purple_leon" ? (
+                          <span className="rounded-full border border-purple-500/45 bg-purple-500/15 px-2.5 py-0.5 text-[10px] font-extrabold text-purple-300 uppercase">
+                            Purple Leon
+                          </span>
+                        ) : order.zipper_option === "with_zipper" ? (
+                          <span className="rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-extrabold text-rose-300 uppercase">
+                            Red Zipper
+                          </span>
+                        ) : order.zipper_option === "mixed" ? (
+                          <span className="rounded-full border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-0.5 text-[10px] font-extrabold text-cyan-300 uppercase">
+                            Mixed Editions
+                          </span>
+                        ) : null}
                         {order.delivery_method &&
                         order.delivery_method !== "campus_pickup" ? (
                           <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-300 uppercase">

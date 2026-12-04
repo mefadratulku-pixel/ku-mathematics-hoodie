@@ -1,3 +1,8 @@
+export type HoodieEdition =
+  | "red_without_zipper"
+  | "red_with_zipper"
+  | "purple_leon";
+
 export type DeliveryMethod =
   | "campus_pickup"
   | "steadfast_inside_khulna"
@@ -7,6 +12,7 @@ export const PRICING = {
   isTBA: false,
   withoutZipper: 699,
   withZipper: 749,
+  purpleLeon: 699,
   preorderAdvance: 100,
   steadfastInsideKhulna: 70,
   steadfastOutsideKhulna: 130,
@@ -15,6 +21,53 @@ export const PRICING = {
   paymentReceiver: "01790761454",
   paymentChannels: "bKash · Rocket · Nagad",
 } as const;
+
+export const HOODIE_EDITIONS: readonly {
+  id: HoodieEdition;
+  label: string;
+  shortLabel: string;
+  cutLabel: string;
+  price: number;
+  subtitle: string;
+}[] = [
+  {
+    id: "red_without_zipper",
+    label: "Red Without Zipper",
+    shortLabel: "Red No Zip",
+    cutLabel: "Pullover",
+    price: PRICING.withoutZipper,
+    subtitle: "Geometric Chest · 1999 Crimson Stamp",
+  },
+  {
+    id: "red_with_zipper",
+    label: "Red With Zipper",
+    shortLabel: "Red Zipper",
+    cutLabel: "Metal Zip",
+    price: PRICING.withZipper,
+    subtitle: "Zipper Front · 1999 Crimson Stamp",
+  },
+  {
+    id: "purple_leon",
+    label: "Purple Leon Version",
+    shortLabel: "Purple Leon",
+    cutLabel: "Pullover",
+    price: PRICING.purpleLeon,
+    subtitle: "Purple Integral Pill · KU Arched Back",
+  },
+];
+
+export function getEditionPrice(edition: HoodieEdition): number {
+  if (edition === "red_with_zipper") return PRICING.withZipper;
+  if (edition === "purple_leon") return PRICING.purpleLeon;
+  return PRICING.withoutZipper;
+}
+
+export function getEditionLabel(edition: HoodieEdition): string {
+  return (
+    HOODIE_EDITIONS.find((ed) => ed.id === edition)?.label ??
+    "Red Without Zipper"
+  );
+}
 
 export const DELIVERY_OPTIONS: readonly {
   id: DeliveryMethod;

@@ -12,7 +12,7 @@ create table if not exists public.orders (
   transaction_id text not null,
   size text not null,
   size_breakdown jsonb not null default '[]'::jsonb,
-  zipper_option text not null default 'without_zipper' check (zipper_option in ('without_zipper', 'with_zipper', 'mixed')),
+  zipper_option text not null default 'without_zipper' check (zipper_option in ('without_zipper', 'with_zipper', 'purple_leon', 'mixed')),
   quantity integer not null default 1 check (quantity >= 1 and quantity <= 30),
   payment_type text not null check (payment_type in ('full', 'preorder')),
   unit_price integer not null default 699,
@@ -34,6 +34,13 @@ alter table public.orders
     check (delivery_fee >= 0),
   add column if not exists delivery_district text not null default '',
   add column if not exists delivery_address text not null default '';
+
+alter table public.orders
+  drop constraint if exists orders_zipper_option_check;
+
+alter table public.orders
+  add constraint orders_zipper_option_check
+    check (zipper_option in ('without_zipper', 'with_zipper', 'purple_leon', 'mixed'));
 
 create index if not exists orders_student_id_idx
   on public.orders (lower(trim(student_id)));
