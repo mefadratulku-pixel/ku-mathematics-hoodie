@@ -1,4 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
+import type { DeliveryMethod } from "@/lib/pricing";
+
+export type { DeliveryMethod };
 
 const supabaseUrl =
   process.env.NEXT_PUBLIC_SUPABASE_URL ??
@@ -57,6 +60,9 @@ export type PublicTrackRecord = {
   quantity: number;
   payment_type: PaymentType;
   unit_price: number;
+  delivery_method: DeliveryMethod;
+  delivery_fee: number;
+  delivery_district: string;
   total_amount: number;
   paid_amount: number;
   due_amount: number;
@@ -70,4 +76,5 @@ export type OrderRecord = PublicTrackRecord & {
   whatsapp_no: string;
   bkash_no: string;
   transaction_id: string;
+  delivery_address: string;
 };

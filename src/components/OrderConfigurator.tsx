@@ -7,12 +7,15 @@ import {
   Copy,
   Download,
   Lock,
+  MapPin,
   Plus,
   Ruler,
   Search,
   Trash2,
+  Truck,
 } from "lucide-react";
 import {
+  DeliveryMethod,
   HoodieOrderItem,
   HoodieSize,
   ItemZipper,
@@ -23,7 +26,14 @@ import {
   ZipperOption,
   supabase,
 } from "@/lib/supabase";
-import { PRICING, formatMoneyOrTBA } from "@/lib/pricing";
+import {
+  DELIVERY_OPTIONS,
+  OUTSIDE_KHULNA_DISTRICTS,
+  PRICING,
+  formatMoneyOrTBA,
+  getDeliveryFee,
+  getDeliveryLabel,
+} from "@/lib/pricing";
 import { downloadPaymentSlip } from "@/lib/paymentSlip";
 import {
   BATCH_OPTIONS,
@@ -89,6 +99,11 @@ export function OrderConfigurator({
   const [items, setItems] = useState<HoodieOrderItem[]>([
     { size: "L", zipper: "without_zipper", price: PRICING.withoutZipper },
   ]);
+  const [deliveryMethod, setDeliveryMethod] =
+    useState<DeliveryMethod>("campus_pickup");
+  const [khulnaArea, setKhulnaArea] = useState("");
+  const [outsideDistrict, setOutsideDistrict] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
   const [paymentType, setPaymentType] = useState<PaymentType>("full");
 
   const [customerName, setCustomerName] = useState("");
@@ -119,8 +134,11 @@ export function OrderConfigurator({
     Record<string, OrderRecord>
   >({});
 
+  const isSteadfast = deliveryMethod !== "campus_pickup";
+  const deliveryFee = getDeliveryFee(deliveryMethod);
   const totalQty = items.length;
-  const totalAmount = items.reduce((sum, it) => sum + it.price, 0);
+  const hoodiesSubtotal = items.reduce((sum, it) => sum + it.price, 0);
+  const totalAmount = hoodiesSubtotal + deliveryFee;
   const paidAmount =
     paymentType === "full" ? totalAmount : totalQty * PRICING.preorderAdvance;
   const dueAmount = Math.max(0, totalAmount - paidAmount);
@@ -195,7 +213,25 @@ export function OrderConfigurator({
       return;
     }
 
-    const avgUnitPrice = Math.round(totalAmount / Math.max(1, totalQty));
+    const resolvedDistrict =
+      deliveryMethod === "campus_pickup"
+        ? "Khulna University Campus"
+        : deliveryMethod === "steadfast_inside_khulna"
+        ? khulnaArea.trim()
+          ? `Khulna (${khulnaArea.trim()})`
+          : ""
+        : outsideDistrict.trim();
+
+    if (isSteadfast && (!resolvedDistrict || !deliveryAddress.trim())) {
+      setErrorMsg(
+        deliveryMethod === "steadfast_inside_khulna"
+          ? "Please enter your Khulna area and full delivery address for Steadfast Courier."
+          : "Please select your District and enter your full delivery address for Steadfast Courier."
+      );
+      return;
+    }
+
+    const avgUnitPrice = Math.round(hoodiesSubtotal / Math.max(1, totalQty));
 
     setSubmitting(true);
     try {
@@ -215,6 +251,13 @@ export function OrderConfigurator({
         p_total_amount: totalAmount,
         p_paid_amount: paidAmount,
         p_due_amount: dueAmount,
+        p_delivery_method: deliveryMethod,
+        p_delivery_fee: deliveryFee,
+        p_delivery_district: resolvedDistrict,
+        p_delivery_address:
+          deliveryMethod === "campus_pickup"
+            ? "Campus Pickup"
+            : deliveryAddress.trim(),
       });
 
       if (error || !data) {
@@ -453,7 +496,7 @@ export function OrderConfigurator({
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-4 border-y border-[#e8d9c8]/10 py-3.5 text-xs sm:text-sm">
+                    <div className="grid grid-cols-2 gap-4 border-y border-[#e8d9c8]/10 py-3.5 text-xs sm:grid-cols-4 sm:text-sm">
                       <div>
                         <p className="text-[11px] text-[#e8d9c8]/50 uppercase">
                           Items ({ord.quantity})
@@ -461,6 +504,23 @@ export function OrderConfigurator({
                         <p className="mt-0.5 font-bold text-white">
                           {ord.size}
                         </p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] text-[#e8d9c8]/50 uppercase">
+                          Delivery
+                        </p>
+                        <p className="mt-0.5 font-bold text-white">
+                          {getDeliveryLabel(ord.delivery_method, true)}
+                          {ord.delivery_fee > 0
+                            ? ` (+৳${ord.delivery_fee})`
+                            : " (Free)"}
+                        </p>
+                        {ord.delivery_method !== "campus_pickup" &&
+                          ord.delivery_district && (
+                            <p className="text-[11px] text-[#e8d9c8]/60">
+                              {ord.delivery_district}
+                            </p>
+                          )}
                       </div>
                       <div>
                         <p className="text-[11px] text-[#e8d9c8]/50 uppercase">
@@ -599,6 +659,12 @@ export function OrderConfigurator({
                 </p>
                 <p className="mt-0.5 text-xs font-bold text-white">
                   {confirmedOrder.size}
+                </p>
+                <p className="mt-1 text-[11px] font-semibold text-[#e8d9c8]/65">
+                  {getDeliveryLabel(confirmedOrder.delivery_method, true)}
+                  {confirmedOrder.delivery_fee > 0
+                    ? ` (+৳${confirmedOrder.delivery_fee})`
+                    : " (Free)"}
                 </p>
               </div>
               <div>
@@ -764,18 +830,141 @@ export function OrderConfigurator({
               </button>
 
               <p className="text-xs font-bold text-[#e8d9c8]">
-                Total ({totalQty} {totalQty === 1 ? "hoodie" : "hoodies"}):{" "}
+                Hoodies ({totalQty} {totalQty === 1 ? "pc" : "pcs"}):{" "}
                 <span className="text-base text-[#f94137]">
-                  ৳{totalAmount.toLocaleString()}
+                  ৳{hoodiesSubtotal.toLocaleString()}
                 </span>
               </p>
             </div>
           </div>
 
-          {/* PART 2: Your Info */}
+          {/* PART 2: Delivery Method (KU Campus Pickup Free vs Steadfast Courier) */}
+          <div className="space-y-3.5 border-t border-[#e8d9c8]/10 pt-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-xs font-bold tracking-[0.08em] text-[#f94137] uppercase">
+                <Truck className="h-3.5 w-3.5" />
+                2. Delivery Method
+              </p>
+              <span className="text-xs font-semibold text-[#e8d9c8]/65">
+                {deliveryFee > 0
+                  ? `Steadfast Charge: +৳${deliveryFee}`
+                  : "No Extra Charge (৳0)"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              {DELIVERY_OPTIONS.map((opt) => {
+                const active = deliveryMethod === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setDeliveryMethod(opt.id)}
+                    className={`flex min-h-[76px] flex-col justify-between rounded-2xl border p-3.5 text-left touch-manipulation transition-all ${
+                      active
+                        ? "border-[#f94137] bg-[#f94137]/12"
+                        : "border-[#e8d9c8]/15 bg-[#050609] hover:border-[#e8d9c8]/35"
+                    }`}
+                  >
+                    <div className="flex w-full items-start justify-between gap-2">
+                      <span className="text-xs font-extrabold text-white">
+                        {opt.title}
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+                          opt.fee === 0
+                            ? "border border-emerald-500/40 bg-emerald-500/15 text-emerald-400"
+                            : active
+                            ? "bg-[#f94137] text-white"
+                            : "border border-[#e8d9c8]/20 text-[#e8d9c8]"
+                        }`}
+                      >
+                        {opt.fee === 0 ? "Free · ৳0" : `+৳${opt.fee}`}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-[11px] font-medium text-[#e8d9c8]/65">
+                      {opt.subtitle}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {isSteadfast && (
+              <div className="grid grid-cols-1 gap-3.5 rounded-2xl border border-[#e8d9c8]/12 bg-[#050609] p-4 sm:grid-cols-12">
+                <div className="sm:col-span-5">
+                  <label
+                    htmlFor="delivery_district"
+                    className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#e8d9c8]/80"
+                  >
+                    <MapPin className="h-3.5 w-3.5 text-[#f94137]" />
+                    {deliveryMethod === "steadfast_inside_khulna"
+                      ? "Area / Thana (Khulna)"
+                      : "District (Outside Khulna)"}
+                  </label>
+
+                  {deliveryMethod === "steadfast_inside_khulna" ? (
+                    <input
+                      id="delivery_district"
+                      type="text"
+                      required
+                      placeholder="e.g. Sonadanga, Nirala, Gollamari"
+                      value={khulnaArea}
+                      onChange={(e) => setKhulnaArea(e.target.value)}
+                      className="min-h-[46px] w-full rounded-xl border border-[#e8d9c8]/15 bg-[#0b0d13] px-3.5 text-sm font-medium text-white placeholder-[#e8d9c8]/30 outline-none focus:border-[#f94137]"
+                    />
+                  ) : (
+                    <select
+                      id="delivery_district"
+                      required
+                      value={outsideDistrict}
+                      onChange={(e) => setOutsideDistrict(e.target.value)}
+                      className="min-h-[46px] w-full rounded-xl border border-[#e8d9c8]/15 bg-[#0b0d13] px-3.5 text-sm font-medium text-white outline-none [color-scheme:dark] focus:border-[#f94137]"
+                    >
+                      <option value="" disabled>
+                        Select your district...
+                      </option>
+                      {OUTSIDE_KHULNA_DISTRICTS.map((dist) => (
+                        <option key={dist} value={dist}>
+                          {dist}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                <div className="sm:col-span-7">
+                  <label
+                    htmlFor="delivery_address"
+                    className="mb-1.5 block text-xs font-semibold text-[#e8d9c8]/80"
+                  >
+                    Full Delivery Address (Steadfast Courier)
+                  </label>
+                  <input
+                    id="delivery_address"
+                    type="text"
+                    required
+                    placeholder="House / Mess / Hall, Road, Thana & nearby landmark"
+                    value={deliveryAddress}
+                    onChange={(e) => setDeliveryAddress(e.target.value)}
+                    className="min-h-[46px] w-full rounded-xl border border-[#e8d9c8]/15 bg-[#0b0d13] px-3.5 text-sm font-medium text-white placeholder-[#e8d9c8]/30 outline-none focus:border-[#f94137]"
+                  />
+                </div>
+
+                <p className="text-[11px] font-medium text-[#e8d9c8]/60 sm:col-span-12">
+                  Dispatched from Khulna University via{" "}
+                  <span className="font-bold text-white">Steadfast Courier</span>
+                  . Parcel updates and calls go to your WhatsApp / contact
+                  number.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* PART 3: Your Info */}
           <div className="space-y-4 border-t border-[#e8d9c8]/10 pt-6">
             <p className="text-xs font-bold tracking-[0.08em] text-[#f94137] uppercase">
-              2. Your Details
+              3. Your Details
             </p>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -872,11 +1061,22 @@ export function OrderConfigurator({
             </div>
           </div>
 
-          {/* PART 3: Payment & TrxID */}
+          {/* PART 4: Payment & TrxID */}
           <div className="space-y-4 border-t border-[#e8d9c8]/10 pt-6">
-            <p className="text-xs font-bold tracking-[0.08em] text-[#f94137] uppercase">
-              3. Payment ({PRICING.paymentChannels}) &amp; TrxID
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold tracking-[0.08em] text-[#f94137] uppercase">
+                4. Payment ({PRICING.paymentChannels}) &amp; TrxID
+              </p>
+              <p className="text-xs font-semibold text-[#e8d9c8]/75">
+                Hoodies ৳{hoodiesSubtotal.toLocaleString()}
+                {deliveryFee > 0
+                  ? ` + Delivery ৳${deliveryFee} = `
+                  : " + Pickup ৳0 = "}
+                <span className="font-extrabold text-white">
+                  ৳{totalAmount.toLocaleString()}
+                </span>
+              </p>
+            </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
               <div className="grid grid-cols-2 gap-2.5 sm:col-span-6">
@@ -925,7 +1125,10 @@ export function OrderConfigurator({
                   </p>
                   {dueAmount > 0 && (
                     <p className="text-[10px] font-semibold text-[#e8d9c8]/65">
-                      Remaining ৳{dueAmount.toLocaleString()} due on collect
+                      Remaining ৳{dueAmount.toLocaleString()} due
+                      {deliveryFee > 0
+                        ? ` (incl. ৳${deliveryFee} delivery)`
+                        : " on collect"}
                     </p>
                   )}
                 </div>

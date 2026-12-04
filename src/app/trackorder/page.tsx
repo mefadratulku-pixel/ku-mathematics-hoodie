@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Check,
   CheckCircle2,
+  Copy,
   Download,
   Lock,
   LogOut,
@@ -14,9 +15,11 @@ import {
   Search,
   Settings2,
   Trash2,
+  Truck,
 } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import { downloadPaymentSlip } from "@/lib/paymentSlip";
+import { getDeliveryLabel } from "@/lib/pricing";
 import { OrderRecord, OrderStatus, supabase } from "@/lib/supabase";
 
 const SESSION_KEY = "ku_math_admin_pass";
@@ -71,9 +74,18 @@ export default function TrackOrderAdminPage() {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [copiedSteadfastId, setCopiedSteadfastId] = useState<string | null>(
+    null
+  );
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<
-    "all" | "pending" | "confirmed" | "ready" | "delivered" | "due"
+    | "all"
+    | "pending"
+    | "confirmed"
+    | "ready"
+    | "delivered"
+    | "due"
+    | "steadfast"
   >("all");
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [lastSynced, setLastSynced] = useState<string>("");
@@ -217,8 +229,15 @@ export default function TrackOrderAdminPage() {
     return orders.filter((o) => {
       if (filter === "due" && o.due_amount <= 0) return false;
       if (
+        filter === "steadfast" &&
+        (!o.delivery_method || o.delivery_method === "campus_pickup")
+      ) {
+        return false;
+      }
+      if (
         filter !== "all" &&
         filter !== "due" &&
+        filter !== "steadfast" &&
         o.status !== filter
       ) {
         return false;
@@ -230,10 +249,31 @@ export default function TrackOrderAdminPage() {
         o.customer_name.toLowerCase().includes(q) ||
         o.transaction_id.toLowerCase().includes(q) ||
         o.batch.toLowerCase().includes(q) ||
-        o.whatsapp_no.toLowerCase().includes(q)
+        o.whatsapp_no.toLowerCase().includes(q) ||
+        (o.delivery_district ?? "").toLowerCase().includes(q) ||
+        (o.delivery_address ?? "").toLowerCase().includes(q)
       );
     });
   }, [orders, search, filter]);
+
+  const copySteadfastDetails = async (order: OrderRecord) => {
+    const text = [
+      `Order: ${order.order_code}`,
+      `Name: ${order.customer_name}`,
+      `Phone: ${order.whatsapp_no}`,
+      `District: ${order.delivery_district}`,
+      `Address: ${order.delivery_address}`,
+      `COD Due: BDT ${order.due_amount}`,
+      `Items: ${order.size}`,
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedSteadfastId(order.id ?? order.order_code);
+      setTimeout(() => setCopiedSteadfastId(null), 1800);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
 
   // LOCKED GATE
   if (!activePasscode) {
@@ -439,6 +479,7 @@ export default function TrackOrderAdminPage() {
                 ["ready", "Ready"],
                 ["delivered", "Delivered"],
                 ["due", "Has Due"],
+                ["steadfast", "Steadfast"],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -547,6 +588,17 @@ export default function TrackOrderAdminPage() {
                             Fully Paid
                           </span>
                         )}
+                        {order.delivery_method &&
+                        order.delivery_method !== "campus_pickup" ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-300 uppercase">
+                            <Truck className="h-3 w-3" />
+                            Steadfast (+৳{order.delivery_fee})
+                          </span>
+                        ) : (
+                          <span className="rounded-full border border-[#e8d9c8]/20 bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-bold text-[#e8d9c8]/70 uppercase">
+                            Campus Pickup
+                          </span>
+                        )}
                       </div>
                       <p className="mt-1 text-sm font-bold text-[#e8d9c8]">
                         {order.customer_name}{" "}
@@ -606,12 +658,61 @@ export default function TrackOrderAdminPage() {
                     </div>
                     <div>
                       <p className="text-[10px] font-bold text-[#e8d9c8]/45 uppercase">
-                        WhatsApp
+                        WhatsApp / Contact
                       </p>
                       <p className="mt-0.5 font-semibold text-[#e8d9c8]">
                         {order.whatsapp_no}
                       </p>
                     </div>
+                  </div>
+
+                  {/* Delivery Destination Box */}
+                  <div className="mb-4 flex flex-col justify-between gap-2 rounded-xl border border-[#e8d9c8]/10 bg-[#050609] px-3.5 py-2.5 text-xs sm:flex-row sm:items-center">
+                    <div>
+                      <p className="text-[10px] font-bold text-[#e8d9c8]/45 uppercase">
+                        Delivery Method &amp; Address
+                      </p>
+                      {order.delivery_method &&
+                      order.delivery_method !== "campus_pickup" ? (
+                        <p className="mt-0.5 font-semibold text-white">
+                          <span className="text-amber-300">
+                            {getDeliveryLabel(order.delivery_method, true)} (৳
+                            {order.delivery_fee})
+                          </span>
+                          {" · "}
+                          {order.delivery_district}
+                          {order.delivery_address
+                            ? `, ${order.delivery_address}`
+                            : ""}
+                        </p>
+                      ) : (
+                        <p className="mt-0.5 font-semibold text-[#e8d9c8]/80">
+                          Campus Pickup (Khulna University · ৳0)
+                        </p>
+                      )}
+                    </div>
+
+                    {order.delivery_method &&
+                      order.delivery_method !== "campus_pickup" && (
+                        <button
+                          type="button"
+                          onClick={() => copySteadfastDetails(order)}
+                          className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 text-[11px] font-bold text-amber-300 touch-manipulation hover:bg-amber-500 hover:text-[#050609]"
+                        >
+                          {copiedSteadfastId ===
+                          (order.id ?? order.order_code) ? (
+                            <>
+                              <Check className="h-3 w-3" />
+                              Copied Parcel Info
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              Copy for Steadfast
+                            </>
+                          )}
+                        </button>
+                      )}
                   </div>
 
                   {/* Action Controls: Instant Status + Delivered + WhatsApp Custom Messages */}

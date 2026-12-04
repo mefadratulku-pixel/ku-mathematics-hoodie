@@ -16,12 +16,24 @@ create table if not exists public.orders (
   quantity integer not null default 1 check (quantity >= 1 and quantity <= 30),
   payment_type text not null check (payment_type in ('full', 'preorder')),
   unit_price integer not null default 699,
+  delivery_method text not null default 'campus_pickup' check (delivery_method in ('campus_pickup', 'steadfast_inside_khulna', 'steadfast_outside_khulna')),
+  delivery_fee integer not null default 0 check (delivery_fee >= 0),
+  delivery_district text not null default '',
+  delivery_address text not null default '',
   total_amount integer not null default 0,
   paid_amount integer not null default 0,
   due_amount integer not null default 0,
   status text not null default 'pending' check (status in ('pending', 'confirmed', 'printing', 'ready', 'delivered')),
   created_at timestamptz not null default now()
 );
+
+alter table public.orders
+  add column if not exists delivery_method text not null default 'campus_pickup'
+    check (delivery_method in ('campus_pickup', 'steadfast_inside_khulna', 'steadfast_outside_khulna')),
+  add column if not exists delivery_fee integer not null default 0
+    check (delivery_fee >= 0),
+  add column if not exists delivery_district text not null default '',
+  add column if not exists delivery_address text not null default '';
 
 create index if not exists orders_student_id_idx
   on public.orders (lower(trim(student_id)));
@@ -42,6 +54,15 @@ insert into public.admin_settings (key, passcode_hash)
 values ('trackorder_passcode', crypt('CHANGE_ME_IN_SUPABASE', gen_salt('bf')))
 on conflict (key) do nothing;
 
+-- Drop older function signatures to avoid PostgREST overload ambiguity
+drop function if exists public.place_math_order(
+  text, text, text, text, text, text, text, jsonb, text, integer, text, integer, integer, integer, integer
+);
+drop function if exists public.place_math_order(
+  text, text, text, text, text, text, text, jsonb, text, integer, text, integer, integer, integer, integer, text, integer, text, text
+);
+drop function if exists public.track_orders_by_student_id(text);
+
 -- 1. Place order & atomically assign Student-ID-based Order ID (e.g. MATH-231246)
 create or replace function public.place_math_order(
   p_student_id text,
@@ -58,7 +79,11 @@ create or replace function public.place_math_order(
   p_unit_price integer,
   p_total_amount integer,
   p_paid_amount integer,
-  p_due_amount integer
+  p_due_amount integer,
+  p_delivery_method text default 'campus_pickup',
+  p_delivery_fee integer default 0,
+  p_delivery_district text default '',
+  p_delivery_address text default ''
 )
 returns public.orders
 language plpgsql
@@ -69,12 +94,44 @@ declare
   v_clean_id text;
   v_existing_count integer;
   v_order_code text;
+  v_delivery_method text;
+  v_delivery_fee integer;
+  v_delivery_district text;
+  v_delivery_address text;
+  v_total_amount integer;
+  v_due_amount integer;
   v_row public.orders;
 begin
   v_clean_id := upper(regexp_replace(trim(p_student_id), '[^a-zA-Z0-9]', '', 'g'));
   if v_clean_id = '' then
     raise exception 'Invalid Student ID';
   end if;
+
+  v_delivery_method := coalesce(nullif(trim(p_delivery_method), ''), 'campus_pickup');
+  if v_delivery_method = 'campus_pickup' then
+    v_delivery_fee := 0;
+    v_delivery_district := 'Khulna University Campus';
+    v_delivery_address := 'Campus Pickup';
+  elsif v_delivery_method = 'steadfast_inside_khulna' then
+    v_delivery_fee := 70;
+    v_delivery_district := coalesce(nullif(trim(p_delivery_district), ''), 'Khulna');
+    v_delivery_address := trim(coalesce(p_delivery_address, ''));
+    if v_delivery_address = '' then
+      raise exception 'Delivery address is required for Steadfast delivery';
+    end if;
+  elsif v_delivery_method = 'steadfast_outside_khulna' then
+    v_delivery_fee := 130;
+    v_delivery_district := trim(coalesce(p_delivery_district, ''));
+    v_delivery_address := trim(coalesce(p_delivery_address, ''));
+    if v_delivery_district = '' or v_delivery_address = '' then
+      raise exception 'District and delivery address are required for Steadfast delivery';
+    end if;
+  else
+    raise exception 'Invalid delivery method';
+  end if;
+
+  v_total_amount := greatest(0, coalesce(p_total_amount, 0));
+  v_due_amount := greatest(0, v_total_amount - greatest(0, coalesce(p_paid_amount, 0)));
 
   select count(*) into v_existing_count
   from public.orders
@@ -100,6 +157,10 @@ begin
     quantity,
     payment_type,
     unit_price,
+    delivery_method,
+    delivery_fee,
+    delivery_district,
+    delivery_address,
     total_amount,
     paid_amount,
     due_amount,
@@ -118,9 +179,13 @@ begin
     p_quantity,
     p_payment_type,
     p_unit_price,
-    p_total_amount,
-    p_paid_amount,
-    p_due_amount,
+    v_delivery_method,
+    v_delivery_fee,
+    v_delivery_district,
+    v_delivery_address,
+    v_total_amount,
+    greatest(0, coalesce(p_paid_amount, 0)),
+    v_due_amount,
     'pending'
   )
   returning * into v_row;
@@ -129,7 +194,7 @@ begin
 end;
 $$;
 
--- 2. Public Order Tracker by Student ID (excludes phone, bKash No, TrxID to protect privacy)
+-- 2. Public Order Tracker by Student ID (excludes phone, sender No, TrxID, street address to protect privacy)
 create or replace function public.track_orders_by_student_id(p_student_id text)
 returns table (
   order_code text,
@@ -141,6 +206,9 @@ returns table (
   quantity integer,
   payment_type text,
   unit_price integer,
+  delivery_method text,
+  delivery_fee integer,
+  delivery_district text,
   total_amount integer,
   paid_amount integer,
   due_amount integer,
@@ -161,6 +229,9 @@ as $$
     o.quantity,
     o.payment_type,
     o.unit_price,
+    o.delivery_method,
+    o.delivery_fee,
+    o.delivery_district,
     o.total_amount,
     o.paid_amount,
     o.due_amount,
